@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Зубобой: Вечер на районе</title>
+  <script src="https://telegram.org/js/telegram-web-app.js" async></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      background: #0b0b0e;
+      color: #f4f1ea;
+      font-family: 'Impact', 'Arial Black', system-ui, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* HUD */
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: #141419;
+      border-bottom: 3px solid #000;
+      z-index: 15;
+      gap: 8px;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hp-bar {
+      display: flex;
+      gap: 3px;
+    }
+
+    .hp-pip {
+      width: 13px;
+      height: 16px;
+      background: #e63946;
+      border: 2px solid #000;
+      transform: skewX(-10deg);
+    }
+
+    .hp-pip.lost {
+      background: #2b2b34;
+    }
+
+    .teeth-badge {
+      background: #22222b;
+      border: 2px solid #000;
+      padding: 3px 8px;
+      font-size: 13px;
+      color: #ffd166;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      background: #262630;
+      color: #fff;
+      border: 2px solid #000;
+      padding: 5px 8px;
+      font-size: 14px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .icon-btn:active { transform: translateY(2px); }
+
+    /* Арена */
+    .arena {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #15151b;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Комикс-облако речи */
+    .speech {
+      pointer-events: none;
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fff9e6;
+      color: #111;
+      border: 3px solid #000;
+      padding: 8px 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-weight: 800;
+      font-size: 15px;
+      text-align: center;
+      max-width: 88%;
+      box-shadow: 4px 4px 0 #000;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+
+    .speech.show { opacity: 1; }
+
+    /* Всплывающий баннер */
+    .banner {
+      pointer-events: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-4deg);
+      font-size: 28px;
+      color: #ffd166;
+      text-shadow: 3px 3px 0 #000, -2px -2px 0 #000;
+      z-index: 13;
+      opacity: 0;
+      white-space: nowrap;
+      transition: opacity 0.1s;
+    }
+
+    .banner.show { opacity: 1; }
+
+    /* Экран предъявы (выбор дерзкого ответа) */
+    .dialogue-box {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(to top, rgba(10,10,14,0.97) 75%, rgba(10,10,14,0));
+      padding: 26px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 18;
+    }
+
+    .dialogue-box.hidden { display: none; }
+
+    .enemy-tag {
+      font-size: 13px;
+      color: #ffbe0b;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .reply-btn {
+      background: #23232e;
+      color: #fff;
+      border: 3px solid #000;
+      box-shadow: 3px 3px 0 #000;
+      padding: 12px 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-weight: 800;
+      font-size: 14px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .reply-btn:active {
+      background: #d90429;
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #000;
+    }
+
+    /* Оверлеи (Меню, Магазин, Поражение, Победа) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 14, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      z-index: 25;
+      overflow-y: auto;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .card {
+      width: 100%;
+      max-width: 340px;
+      background: #1b1b22;
+      border: 4px solid #000;
+      box-shadow: 6px 6px 0 #000;
+      padding: 18px;
+    }
+
+    .card h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      color: #ffbe0b;
+      text-shadow: 3px 3px 0 #d90429;
+      letter-spacing: 1px;
+    }
+
+    .card p {
+      margin: 6px 0 14px;
+      font-family: system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #d8d8e0;
+    }
+
+    .stage-pills {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .stage-pill {
+      flex: 1;
+      padding: 7px 4px;
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      background: #282834;
+      border: 2px solid #000;
+      color: #999;
+      cursor: pointer;
+    }
+
+    .stage-pill.active {
+      background: #ffbe0b;
+      color: #000;
+    }
+
+    .stage-pill.done {
+      background: #2a9d8f;
+      color: #fff;
+    }
+
+    .btn-main {
+      width: 100%;
+      padding: 13px;
+      margin-top: 8px;
+      font-family: inherit;
+      font-size: 17px;
+      letter-spacing: 1px;
+      color: #fff;
+      background: #d90429;
+      border: 3px solid #000;
+      box-shadow: 4px 4px 0 #000;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .btn-main.gold {
+      background: #ffbe0b;
+      color: #000;
+    }
+
+    .btn-main.blue {
+      background: #3a86ff;
+      color: #fff;
+    }
+
+    .btn-main.dark {
+      background: #2b2b36;
+      font-family: system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      text-transform: none;
+    }
+
+    .btn-main:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #000;
+    }
+
+    /* Магазин */
+    .shop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #252530;
+      border: 2px solid #000;
+      padding: 10px;
+      margin-bottom: 8px;
+      text-align: left;
+      font-family: system-ui, sans-serif;
+    }
+
+    .shop-item b { display: block; font-size: 14px; color: #ffbe0b; }
+    .shop-item span { font-size: 12px; color: #ccc; }
+
+    .buy-btn {
+      flex-shrink: 0;
+      background: #ffbe0b;
+      color: #000;
+      border: 2px solid #000;
+      padding: 8px 10px;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .buy-btn.owned {
+      background: #2a9d8f;
+      color: #fff;
+      cursor: default;
+    }
+
+    /* Панель 4 кнопок */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px;
+      background: #121217;
+      border-top: 3px solid #000;
+      z-index: 15;
+    }
+
+    .ctrl-btn {
+      height: 60px;
+      font-family: inherit;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+      color: #fff;
+      border: 3px solid #000;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .ctrl-btn small {
+      font-family: system-ui, sans-serif;
+      font-size: 10px;
+      opacity: 0.75;
+    }
+
+    .btn-punch {
+      background: #d90429;
+      box-shadow: inset -3px -3px 0 #8d0801, 0 4px 0 #000;
+    }
+
+    .btn-dodge {
+      background: #3a86ff;
+      box-shadow: inset -3px -3px 0 #1d4ed8, 0 4px 0 #000;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #000;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="hud-left">
+      <div class="hp-bar" id="hpBar"></div>
+    </div>
+    <div class="hud-right">
+      <div class="teeth-badge" id="teethBadge">🦷 8/8</div>
+      <button class="icon-btn" id="shopOpenBtn" title="Ларёк">💍</button>
+      <button class="icon-btn" id="muteBtn" title="Звук">🔊</button>
+    </div>
+  </div>
+
+  <div class="arena">
+    <canvas id="gameCanvas"></canvas>
+    <div class="speech" id="speechEl"></div>
+    <div class="banner" id="bannerEl"></div>
+
+    <!-- Предъява перед боем -->
+    <div class="dialogue-box hidden" id="dialogueBox">
+      <div class="enemy-tag" id="dialogueEnemyName"></div>
+      <div id="replyList"></div>
+    </div>
+
+    <!-- Стартовое / финальное меню -->
+    <div class="overlay" id="menuOverlay">
+      <div class="card">
+        <h1 id="menuTitle">ВЕЧЕР НА РАЙОНЕ</h1>
+        <p id="menuDesc">Пройди 3 точки района и выбей все зубы местным авторитетам. Видишь замах — жми <b>УКЛОН</b> в другую сторону и лови <b>КОНТРАТАКУ</b>!</p>
+        <div class="stage-pills" id="stagePills"></div>
+        <div id="menuActions"></div>
+      </div>
+    </div>
+
+    <!-- Ларёк (Монетизация) -->
+    <div class="overlay hidden" id="shopOverlay">
+      <div class="card">
+        <h1>ЛАРЁК ПЛЮШЕК</h1>
+        <p id="shopHint">Прокачайся за Telegram Stars ⭐</p>
+
+        <div class="shop-item">
+          <div>
+            <b>💍 Перстень «Тяжёлая рука»</b>
+            <span>Выбивает зуб с 2 ударов вместо 3</span>
+          </div>
+          <button class="buy-btn" id="buyRingBtn">35 ⭐</button>
+        </div>
+
+        <div class="shop-item">
+          <div>
+            <b>🥊 Крепкая челюсть</b>
+            <span>+2 к здоровью (7 ХП вместо 5)</span>
+          </div>
+          <button class="buy-btn" id="buyJawBtn">25 ⭐</button>
+        </div>
+
+        <div class="shop-item">
+          <div>
+            <b>👑 Без рекламы (VIP)</b>
+            <span>Бесплатное «Второе дыхание» всегда</span>
+          </div>
+          <button class="buy-btn" id="buyVipBtn">50 ⭐</button>
+        </div>
+
+        <button class="btn-main dark" id="shopCloseBtn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn btn-punch" id="btnPunchL">👊 ЛЕВЫЙ <small>[A / Q]</small></button>
+    <button class="ctrl-btn btn-punch" id="btnPunchR">ПРАВЫЙ 👊 <small>[D / E]</small></button>
+    <button class="ctrl-btn btn-dodge" id="btnDodgeL">⬅️ УКЛОН <small>[← / Z]</small></button>
+    <button class="ctrl-btn btn-dodge" id="btnDodgeR">УКЛОН ➡️ <small>[→ / C]</small></button>
+  </div>
+
+<script>
+(() => {
+  // =========================================================
+  // НАСТРОЙКИ МОНЕТИЗАЦИИ (Telegram Stars + Adsgram)
+  // Пока DEMO_MODE = true, покупки и реклама работают в тестовом режиме
+  // =========================================================
+  const DEMO_MODE = true;
+  const ADSGRAM_BLOCK_ID = 'int-0000'; // Заменишь на свой blockId из Adsgram
+
+  function getTg() {
+    return window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  }
+
+  function initTg() {
+    const tg = getTg();
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+  }
+  setTimeout(initTg, 300);
+
+  function haptic(type = 'medium') {
+    const tg = getTg();
+    if (tg && tg.HapticFeedback) {
+      if (type === 'error' || type === 'success') tg.HapticFeedback.notificationOccurred(type);
+      else tg.HapticFeedback.impactOccurred(type);
+    }
+  }
+
+  // Сохранение покупок и прогресса
+  const SAVE_KEY = 'zuboboy_save_v1';
+  let save = { ring: false, jaw: false, vip: false, cleared: [false, false, false] };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) save = { ...save, ...JSON.parse(raw) };
+  } catch (e) {}
+
+  function persistSave() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+
+  // Оплата Stars (готовый хук под tg.openInvoice)
+  async function payWithStars(itemId, starsPrice, onSuccess) {
+    if (DEMO_MODE) {
+      showBanner(`ОПЛАЧЕНО ${starsPrice} ⭐ (ДЕМО)`, '#ffbe0b', 900);
+      haptic('success');
+      onSuccess();
+      return;
+    }
+    const tg = getTg();
+    if (!tg || !tg.openInvoice) {
+      alert('Оплата Stars доступна внутри Telegram');
+      return;
+    }
+    // В продакшене тут запрос к твоему боту за invoiceUrl:
+    // const { url } = await fetch('/api/create-invoice?item=' + itemId).then(r => r.json());
+    // tg.openInvoice(url, (status) => { if (status === 'paid') onSuccess(); });
+  }
+
+  // Просмотр рекламы за «Второе дыхание» (готовый хук под Adsgram)
+  async function watchRewardedAd(onReward) {
+    if (save.vip) {
+      onReward();
+      return;
+    }
+    if (DEMO_MODE) {
+      showBanner('РЕКЛАМА ПРОСМОТРЕНА (ДЕМО)', '#3a86ff', 900);
+      setTimeout(onReward, 600);
+      return;
+    }
+    if (window.Adsgram) {
+      try {
+        const AdController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+        await AdController.show();
+        onReward();
+      } catch (e) {
+        showBanner('РЕКЛАМА НЕ ЗАГРУЗИЛАСЬ', '#e63946', 1000);
+      }
+    }
+  }
+
+  // =========================================================
+  // УРОВНИ, ПЕРСОНАЖИ И ПРЕДЪЯВЫ
+  // =========================================================
+  const LEVELS = [
+    {
+      id: 'sery',
+      place: '1. Подъезд',
+      name: 'СЕРЫЙ',
+      bg: 'img/bg_podezd.jpg',
+      sprites: {
+        idle: 'img/sery_idle.jpg',
+        windup: 'img/sery_windup.jpg',
+        hit: 'img/sery_hit.jpg',
+        ko: 'img/sery_ko.jpg'
+      },
+      windupNativeSide: 'L', // кулак на картинке слева
+      teethCount: 8,
+      hasGoldTooth: false,
+      windupMs: 640,
+      pauseMin: 850,
+      pauseMax: 1350,
+      introLine: 'Слышь, мелочь есть? А если найду?',
+      replies: [
+        'В кармане только левый и правый',
+        'Себе на стоматолога копишь?',
+        'Я тут живу, подвинься'
+      ],
+      aggroLine: 'Ну всё, дядя, ты договорился!',
+      phrasesNormal: ['Чё дёргаешься?!', 'Ща прикурить дам!', 'Не в тот подъезд зашёл!'],
+      phrasesLisp: ['Фы фто творифь?!', 'Мои фубы, гад!', 'Эй, флыфь, фватит!']
+    },
+    {
+      id: 'vitya',
+      place: '2. Ларёк',
+      name: 'ДЯДЯ ВИТЯ',
+      bg: 'img/bg_larek.jpg',
+      sprites: {
+        idle: 'img/vitya_idle.jpg',
+        windup: 'img/vitya_windup.jpg',
+        hit: 'img/vitya_hit.jpg',
+        ko: 'img/vitya_ko.jpg'
+      },
+      windupNativeSide: 'L',
+      teethCount: 8,
+      hasGoldTooth: false,
+      windupMs: 530,
+      pauseMin: 550,
+      pauseMax: 1200,
+      introLine: 'Эй, земеля! Дай на опохмел, не жмись!',
+      replies: [
+        'Могу выписать только с правой',
+        'Тебе уже хватит, иди спать',
+        'Ларёк закрыт, зубы на выход'
+      ],
+      aggroLine: 'Ах ты щенок! Да я в ВДВ служил!',
+      phrasesNormal: ['Ик! Стой ровно!', 'Ща как вмажу!', 'Не уважительно!'],
+      phrasesLisp: ['Фука, по фёкам бьёфь!', 'Где моя фелюфть?!', 'Ик... фтоб тебя!']
+    },
+    {
+      id: 'kaban',
+      place: '3. Гаражи',
+      name: 'КАБАН (БОСС)',
+      bg: 'img/bg_garazhi.jpg',
+      sprites: {
+        idle: 'img/kaban_idle.jpg',
+        windup: 'img/kaban_windup.jpg',
+        hit: 'img/kaban_hit.jpg',
+        ko: 'img/kaban_ko.jpg'
+      },
+      windupNativeSide: 'R', // кулак на картинке справа
+      teethCount: 10,
+      hasGoldTooth: true, // последний зуб — золотой!
+      windupMs: 440,
+      pauseMin: 450,
+      pauseMax: 900,
+      introLine: 'Ты чё моих пацанов трогал? Терпила, сюда иди.',
+      replies: [
+        'Твой золотой зуб мне нужнее',
+        'Ща и с тобой разберёмся',
+        'Меньше слов — держи в табло'
+      ],
+      aggroLine: 'Я тебя в асфальт закатаю!',
+      phrasesNormal: ['Слабо бьёшь!', 'Это мой район!', 'Ща челюсть сломаю!'],
+      phrasesLisp: ['Фофем оборфел?!', 'Не трогай фолотой фуб!', 'Я те фейфаф вфажу!']
+    }
+  ];
+
+  // =========================================================
+  // ЗАГРУЗКА КАРТИНОК + АВТОВЫРЕЗКА БЕЛОГО ФОНА (BFS по краям)
+  // =========================================================
+  const assetCache = {};
+
+  function removeWhiteBg(img) {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+
+    try {
+      const imgData = x.getImageData(0, 0, c.width, c.height);
+      const d = imgData.data;
+      const w = c.width, h = c.height;
+      const visited = new Uint8Array(w * h);
+      const queue = [];
+
+      const isBg = (idx) => {
+        const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+        return r > 228 && g > 228 && b > 228 && Math.abs(r - g) < 18 && Math.abs(g - b) < 18;
+      };
+
+      // Стартуем со всех 4 границ (внутренние белые зубы и глаза не задеваем!)
+      for (let i = 0; i < w; i++) {
+        queue.push(i, (h - 1) * w + i);
+      }
+      for (let j = 0; j < h; j++) {
+        queue.push(j * w, j * w + (w - 1));
+      }
+
+      let head = 0;
+      while (head < queue.length) {
+        const p = queue[head++];
+        if (visited[p]) continue;
+        const idx = p * 4;
+        if (!isBg(idx)) continue;
+
+        visited[p] = 1;
+        d[idx + 3] = 0;
+
+        const px = p % w;
+        const py = (p - px) / w;
+        if (px > 0 && !visited[p - 1]) queue.push(p - 1);
+        if (px < w - 1 && !visited[p + 1]) queue.push(p + 1);
+        if (py > 0 && !visited[p - w]) queue.push(p - w);
+        if (py < h - 1 && !visited[p + w]) queue.push(p + w);
+      }
+
+      x.putImageData(imgData, 0, 0);
+      return c;
+    } catch (e) {
+      // На file:// Chrome блокирует getImageData — вернём оригинал (на GitHub Pages/HTTPS вырежется чисто)
+      return img;
+    }
+  }
+
+  function loadImage(src, cutBg = false) {
+    if (assetCache[src]) return;
+    assetCache[src] = { ready: false, el: null };
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      assetCache[src] = {
+        ready: true,
+        el: cutBg ? removeWhiteBg(img) : img
+      };
+    };
+    img.onerror = () => {
+      assetCache[src] = { ready: false, el: null };
+    };
+    img.src = src;
+  }
+
+  // Предзагрузка всех фонов и спрайтов
+  LEVELS.forEach(lvl => {
+    loadImage(lvl.bg, false);
+    Object.values(lvl.sprites).forEach(s => loadImage(s, true));
+  });
+
+  // =========================================================
+  // ЗВУК (Web Audio API + хук под будущую MP3 озвучку)
+  // =========================================================
+  let audioCtx = null;
+  let muted = false;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playNoise(dur, freq = 800, vol = 0.25) {
+    if (muted || !audioCtx) return;
+    const len = Math.floor(audioCtx.sampleRate * dur);
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.value = freq;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+    src.connect(flt); flt.connect(gain); gain.connect(audioCtx.destination);
+    src.start();
+  }
+
+  function playTone(f1, f2, dur, type = 'square', vol = 0.2) {
+    if (muted || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f1, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), audioCtx.currentTime + dur);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  }
+
+  const sfx = {
+    whoosh: () => playNoise(0.07, 1300, 0.14),
+    dodge: () => playTone(240, 520, 0.1, 'triangle', 0.14),
+    hit: () => { playTone(160, 48, 0.11, 'sawtooth', 0.28); playNoise(0.08, 520, 0.28); },
+    tooth: () => {
+      playTone(190, 42, 0.14, 'sawtooth', 0.32);
+      playNoise(0.11, 950, 0.34);
+      setTimeout(() => playTone(920, 1400, 0.08, 'square', 0.14), 45);
+    },
+    goldTooth: () => {
+      playTone(170, 35, 0.18, 'sawtooth', 0.35);
+      setTimeout(() => playTone(1200, 1800, 0.25, 'sine', 0.25), 40);
+      setTimeout(() => playTone(1600, 2200, 0.22, 'triangle', 0.2), 110);
+    },
+    playerHit: () => { playTone(95, 28, 0.24, 'sawtooth', 0.38); playNoise(0.18, 280, 0.38); },
+    windup: () => playTone(280, 440, 0.1, 'square', 0.07),
+    win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f, 0.14, 'square', 0.16), i * 100)),
+    lose: () => [280, 220, 170, 100].forEach((f, i) => setTimeout(() => playTone(f, f * 0.9, 0.18, 'sawtooth', 0.2), i * 130))
+  };
+
+  // =========================================================
+  // DOM ЭЛЕМЕНТЫ
+  // =========================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const hpBarEl = document.getElementById('hpBar');
+  const teethBadgeEl = document.getElementById('teethBadge');
+  const speechEl = document.getElementById('speechEl');
+  const bannerEl = document.getElementById('bannerEl');
+  const dialogueBox = document.getElementById('dialogueBox');
+  const dialogueEnemyName = document.getElementById('dialogueEnemyName');
+  const replyList = document.getElementById('replyList');
+  const menuOverlay = document.getElementById('menuOverlay');
+  const menuTitle = document.getElementById('menuTitle');
+  const menuDesc = document.getElementById('menuDesc');
+  const stagePills = document.getElementById('stagePills');
+  const menuActions = document.getElementById('menuActions');
+  const shopOverlay = document.getElementById('shopOverlay');
+  const muteBtn = document.getElementById('muteBtn');
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  });
+
+  // =========================================================
+  // СОСТОЯНИЕ ИГРЫ
+  // =========================================================
+  let currentLevelIdx = 0;
+
+  let state = {
+    phase: 'menu', // menu, dialogue, fight, ko_win, ko_lose
+    startTime: 0,
+    playerHp: 5,
+    maxHp: 5,
+    playerAction: 'idle', // idle, punchL, punchR, dodgeL, dodgeR
+    playerTimer: 0,
+    counterWindow: 0,
+
+    teethLeft: 8,
+    teethTotal: 8,
+    hitCombo: 0,
+    enemyState: 'idle', // idle, windupL, windupR, attackL, attackR, hitL, hitR, ko
+    enemyTimer: 0,
+    enemyDuration: 1,
+    nextAttackIn: 1200,
+
+    // Juice / плавность
+    hitStop: 0,
+    camX: 0,
+    camTilt: 0,
+    shake: 0,
+    flashRed: 0,
+    flashWhite: 0,
+    particles: [],
+    speechTimer: 0,
+    bannerTimer: 0
+  };
+
+  function getMaxHp() {
+    return save.jaw ? 7 : 5;
+  }
+
+  function getHitsPerTooth() {
+    return save.ring ? 2 : 3;
+  }
+
+  function say(text, ms = 1600) {
+    speechEl.textContent = text;
+    speechEl.classList.add('show');
+    state.speechTimer = ms;
+  }
+
+  function showBanner(text, color = '#ffd166', ms = 650) {
+    bannerEl.textContent = text;
+    bannerEl.style.color = color;
+    bannerEl.classList.add('show');
+    state.bannerTimer = ms;
+  }
+
+  function updateHud() {
+    hpBarEl.innerHTML = '';
+    for (let i = 0; i < state.maxHp; i++) {
+      const pip = document.createElement('div');
+      pip.className = 'hp-pip' + (i >= state.playerHp ? ' lost' : '');
+      hpBarEl.appendChild(pip);
+    }
+    const lvl = LEVELS[currentLevelIdx];
+    const goldMark = (lvl.hasGoldTooth && state.teethLeft > 0) ? '✨' : '';
+    teethBadgeEl.textContent = `🦷 ${state.teethLeft}/${state.teethTotal}${goldMark}`;
+  }
+
+  // =========================================================
+  // МАГАЗИН (ЛАРЁК ПЛЮШЕК)
+  // =========================================================
+  function renderShop() {
+    const ringBtn = document.getElementById('buyRingBtn');
+    const jawBtn = document.getElementById('buyJawBtn');
+    const vipBtn = document.getElementById('buyVipBtn');
+
+    ringBtn.textContent = save.ring ? 'НАДЕТ ✅' : '35 ⭐';
+    ringBtn.className = 'buy-btn' + (save.ring ? ' owned' : '');
+
+    jawBtn.textContent = save.jaw ? 'ЕСТЬ ✅' : '25 ⭐';
+    jawBtn.className = 'buy-btn' + (save.jaw ? ' owned' : '');
+
+    vipBtn.textContent = save.vip ? 'VIP ✅' : '50 ⭐';
+    vipBtn.className = 'buy-btn' + (save.vip ? ' owned' : '');
+  }
+
+  document.getElementById('shopOpenBtn').addEventListener('click', () => {
+    renderShop();
+    shopOverlay.classList.remove('hidden');
+  });
+
+  document.getElementById('shopCloseBtn').addEventListener('click', () => {
+    shopOverlay.classList.add('hidden');
+  });
+
+  document.getElementById('buyRingBtn').addEventListener('click', () => {
+    if (save.ring) return;
+    payWithStars('ring', 35, () => { save.ring = true; persistSave(); renderShop(); });
+  });
+
+  document.getElementById('buyJawBtn').addEventListener('click', () => {
+    if (save.jaw) return;
+    payWithStars('jaw', 25, () => {
+      save.jaw = true;
+      state.maxHp = getMaxHp();
+      state.playerHp = Math.min(state.maxHp, state.playerHp + 2);
+      persistSave();
+      renderShop();
+      updateHud();
+    });
+  });
+
+  document.getElementById('buyVipBtn').addEventListener('click', () => {
+    if (save.vip) return;
+    payWithStars('vip', 50, () => { save.vip = true; persistSave(); renderShop(); });
+  });
+
+  // =========================================================
+  // МЕНЮ И ЭКРАН ПРЕДЪЯВЫ
+  // =========================================================
+  function renderStagePills() {
+    stagePills.innerHTML = '';
+    LEVELS.forEach((lvl, idx) => {
+      const el = document.createElement('div');
+      el.className = 'stage-pill' + (idx === currentLevelIdx ? ' active' : '') + (save.cleared[idx] ? ' done' : '');
+      el.textContent = lvl.place;
+      el.addEventListener('click', () => {
+        currentLevelIdx = idx;
+        renderStagePills();
+      });
+      stagePills.appendChild(el);
+    });
+  }
+
+  function openMainMenu() {
+    state.phase = 'menu';
+    dialogueBox.classList.add('hidden');
+    speechEl.classList.remove('show');
+    menuTitle.textContent = 'ВЕЧЕР НА РАЙОНЕ';
+    menuDesc.innerHTML = 'Выбери точку на районе и выбей все зубы сопернику.<br>Видишь замах — жми <b>УКЛОН</b> в другую сторону и лови <b>КОНТРАТАКУ</b>!';
+    renderStagePills();
+    menuActions.innerHTML = `
+      <button class="btn-main" id="goFightBtn">ВЫЙТИ НА РАЙОН</button>
+      <button class="btn-main gold" id="menuShopBtn">💍 ЛАРЁК ПЛЮШЕК</button>
+    `;
+    document.getElementById('goFightBtn').onclick = () => startDialogue(currentLevelIdx);
+    document.getElementById('menuShopBtn').onclick = () => { renderShop(); shopOverlay.classList.remove('hidden'); };
+    menuOverlay.classList.remove('hidden');
+  }
+
+  function startDialogue(lvlIdx) {
+    initAudio();
+    currentLevelIdx = lvlIdx;
+    const lvl = LEVELS[lvlIdx];
+
+    state.phase = 'dialogue';
+    state.maxHp = getMaxHp();
+    state.playerHp = state.maxHp;
+    state.teethLeft = lvl.teethCount;
+    state.teethTotal = lvl.teethCount;
+    state.enemyState = 'idle';
+    state.playerAction = 'idle';
+    state.particles = [];
+    updateHud();
+
+    menuOverlay.classList.add('hidden');
+    dialogueEnemyName.textContent = `${lvl.place} • ${lvl.name}`;
+    say(lvl.introLine, 99999);
+
+    replyList.innerHTML = '';
+    lvl.replies.forEach(text => {
+      const btn = document.createElement('button');
+      btn.className = 'reply-btn';
+      btn.textContent = `«${text}»`;
+      btn.onclick = () => {
+        dialogueBox.classList.add('hidden');
+        say(lvl.aggroLine, 1200);
+        sfx.windup();
+        haptic('medium');
+        setTimeout(() => beginFight(), 850);
+      };
+      replyList.appendChild(btn);
+    });
+    dialogueBox.classList.remove('hidden');
+  }
+
+  function beginFight() {
+    state.phase = 'fight';
+    state.startTime = performance.now();
+    state.hitCombo = 0;
+    state.counterWindow = 0;
+    state.nextAttackIn = 950;
+    showBanner('БОЙ!', '#ffbe0b', 600);
+  }
+
+  function openDefeatMenu() {
+    state.phase = 'ko_lose';
+    const lvl = LEVELS[currentLevelIdx];
+    menuTitle.textContent = 'ТЕБЯ ВЫРУБИЛИ';
+    menuDesc.innerHTML = `У <b>${lvl.name}</b> осталось всего <b>${state.teethLeft}</b> зуб(ов)!<br>Не уходи просто так — вставай и добей его.`;
+    renderStagePills();
+
+    const adLabel = save.vip ? '👑 ВСТАТЬ БЕСПЛАТНО (VIP)' : '📺 ВСТАТЬ ЗА РЕКЛАМУ';
+    menuActions.innerHTML = `
+      <button class="btn-main blue" id="reviveAdBtn">${adLabel}</button>
+      <button class="btn-main gold" id="reviveStarsBtn">⭐ ВСТАТЬ БЕЗ РЕКЛАМЫ (15 ⭐)</button>
+      <button class="btn-main dark" id="retryFreeBtn">Начать бой заново (бесплатно)</button>
+    `;
+
+    const doRevive = () => {
+      state.playerHp = state.maxHp;
+      state.enemyState = 'idle';
+      state.playerAction = 'idle';
+      state.nextAttackIn = 1000;
+      state.phase = 'fight';
+      updateHud();
+      menuOverlay.classList.add('hidden');
+      showBanner('ВТОРОЕ ДЫХАНИЕ!', '#06d6a0', 750);
+      haptic('success');
+    };
+
+    document.getElementById('reviveAdBtn').onclick = () => watchRewardedAd(doRevive);
+    document.getElementById('reviveStarsBtn').onclick = () => payWithStars('revive', 15, doRevive);
+    document.getElementById('retryFreeBtn').onclick = () => startDialogue(currentLevelIdx);
+    menuOverlay.classList.remove('hidden');
+  }
+
+  function openVictoryMenu() {
+    state.phase = 'ko_win';
+    save.cleared[currentLevelIdx] = true;
+    persistSave();
+
+    const lvl = LEVELS[currentLevelIdx];
+    const sec = ((performance.now() - state.startTime) / 1000).toFixed(1);
+    const isLast = currentLevelIdx === LEVELS.length - 1;
+
+    menuTitle.textContent = isLast ? 'КОРОЛЬ РАЙОНА! 🏆' : 'НОКАУТ!';
+    menuDesc.innerHTML = isLast
+      ? `<b>${lvl.name}</b> повержен за <b>${sec} сек</b>, золотой зуб твой!<br>Весь район теперь тебя уважает.`
+      : `Все зубы <b>${lvl.name}</b> выбиты за <b>${sec} сек</b>.<br>Идём дальше по району?`;
+
+    renderStagePills();
+    menuActions.innerHTML = isLast
+      ? `<button class="btn-main" id="nextBtn">ПРОЙТИ ЕЩЁ РАЗ</button>
+         <button class="btn-main gold" id="winShopBtn">💍 ЛАРЁК ПЛЮШЕК</button>`
+      : `<button class="btn-main" id="nextBtn">ДАЛЬШЕ: ${LEVELS[currentLevelIdx + 1].place} ➡️</button>
+         <button class="btn-main gold" id="winShopBtn">💍 ЛАРЁК ПЛЮШЕК</button>`;
+
+    document.getElementById('nextBtn').onclick = () => startDialogue(isLast ? 0 : currentLevelIdx + 1);
+    document.getElementById('winShopBtn').onclick = () => { renderShop(); shopOverlay.classList.remove('hidden'); };
+    menuOverlay.classList.remove('hidden');
+  }
+
+  // =========================================================
+  // ЧАСТИЦЫ И ВЫБИВАНИЕ ЗУБОВ
+  // =========================================================
+  function spawnTooth(x, y, dir, isGold = false) {
+    state.particles.push({
+      type: 'tooth',
+      isGold,
+      x, y,
+      vx: (Math.random() * 5 + 4) * dir,
+      vy: -(Math.random() * 7 + 7),
+      rot: 0,
+      vrot: (Math.random() * 0.35 + 0.15) * dir,
+      life: 1300
+    });
+  }
+
+  function spawnSparks(x, y, count = 10, color = '#ffd166') {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = Math.random() * 7 + 2;
+      state.particles.push({
+        type: 'spark',
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: Math.random() * 6 + 3,
+        color,
+        life: 320
+      });
+    }
+  }
+
+  function knockOutTooth(dir) {
+    if (state.teethLeft <= 0) return;
+    const lvl = LEVELS[currentLevelIdx];
+    const isGold = lvl.hasGoldTooth && state.teethLeft === 1;
+
+    state.teethLeft--;
+    updateHud();
+
+    const cx = canvas.width / 2;
+    const cy = canvas.height * 0.44;
+    spawnTooth(cx, cy, dir, isGold);
+    spawnSparks(cx, cy, isGold ? 22 : 12, isGold ? '#ffd700' : '#ffffff');
+
+    state.hitStop = isGold ? 85 : 48; // смачный хит-стоп!
+    state.shake = isGold ? 22 : 15;
+    state.flashWhite = 0.28;
+
+    if (isGold) {
+      sfx.goldTooth();
+      showBanner('ЗОЛОТОЙ ЗУБ! ✨', '#ffd700', 900);
+    } else {
+      sfx.tooth();
+    }
+    haptic('heavy');
+
+    if (state.teethLeft === 0) {
+      state.enemyState = 'ko';
+      state.phase = 'ko_win';
+      sfx.win();
+      haptic('success');
+      setTimeout(openVictoryMenu, 950);
+    } else if (state.teethLeft <= Math.ceil(state.teethTotal / 2)) {
+      say(lvl.phrasesLisp[Math.floor(Math.random() * lvl.phrasesLisp.length)], 1300);
+    } else {
+      say(lvl.phrasesNormal[Math.floor(Math.random() * lvl.phrasesNormal.length)], 1200);
+    }
+  }
+
+  // =========================================================
+  // ДЕЙСТВИЯ ИГРОКА (4 КНОПКИ)
+  // =========================================================
+  function doPunch(side) {
+    if (state.phase !== 'fight' || state.playerAction !== 'idle') return;
+    initAudio();
+
+    state.playerAction = side === 'L' ? 'punchL' : 'punchR';
+    state.playerTimer = 200;
+    sfx.whoosh();
+
+    if (state.enemyState !== 'ko') {
+      const isCounter = state.counterWindow > 0;
+      const dir = side === 'L' ? 1 : -1;
+
+      state.enemyState = side === 'L' ? 'hitL' : 'hitR';
+      state.enemyDuration = isCounter ? 320 : 210;
+      state.enemyTimer = state.enemyDuration;
+      state.hitCombo++;
+
+      const cx = canvas.width / 2 + (side === 'L' ? -20 : 20);
+      const cy = canvas.height * 0.43;
+
+      if (isCounter || state.hitCombo >= getHitsPerTooth()) {
+        state.hitCombo = 0;
+        state.counterWindow = 0;
+        if (isCounter) showBanner('КОНТРАТАКА! -ЗУБ', '#06d6a0', 600);
+        else showBanner('ХРУСТ! -ЗУБ', '#ffd166', 450);
+        knockOutTooth(dir);
+      } else {
+        sfx.hit();
+        haptic('medium');
+        state.hitStop = 32;
+        state.shake = 8;
+        spawnSparks(cx, cy, 7, '#ffd166');
+      }
+    }
+  }
+
+  function doDodge(side) {
+    if (state.phase !== 'fight' || state.playerAction !== 'idle') return;
+    initAudio();
+
+    state.playerAction = side === 'L' ? 'dodgeL' : 'dodgeR';
+    state.playerTimer = 330;
+    sfx.dodge();
+    haptic('light');
+  }
+
+  function bindBtn(id, fn) {
+    const el = document.getElementById(id);
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      el.classList.add('pressed');
+      fn();
+      setTimeout(() => el.classList.remove('pressed'), 100);
+    });
+  }
+
+  bindBtn('btnPunchL', () => doPunch('L'));
+  bindBtn('btnPunchR', () => doPunch('R'));
+  bindBtn('btnDodgeL', () => doDodge('L'));
+  bindBtn('btnDodgeR', () => doDodge('R'));
+
+  window.addEventListener('keydown', (e) => {
+    if (state.phase !== 'fight') return;
+    const k = e.key.toLowerCase();
+    if (k === 'q' || k === 'a' || k === 'й' || k === 'ф') doPunch('L');
+    if (k === 'e' || k === 'd' || k === 'у' || k === 'в') doPunch('R');
+    if (k === 'z' || k === 'я' || e.key === 'ArrowLeft') doDodge('L');
+    if (k === 'c' || k === 'с' || e.key === 'ArrowRight') doDodge('R');
+  });
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    canvas.width = Math.floor(r.width);
+    canvas.height = Math.floor(r.height);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // =========================================================
+  // ИГРОВОЙ ЦИКЛ (60 FPS + JUICE)
+  // =========================================================
+  let lastTs = performance.now();
+
+  function update(dt) {
+    if (state.hitStop > 0) {
+      state.hitStop -= dt;
+      return; // хит-стоп замораживает кадр на долю секунды
+    }
+
+    // Плавная камера при уклоне
+    const targetCamX = state.playerAction === 'dodgeL' ? -62 : (state.playerAction === 'dodgeR' ? 62 : 0);
+    const targetTilt = state.playerAction === 'dodgeL' ? -0.045 : (state.playerAction === 'dodgeR' ? 0.045 : 0);
+    state.camX += (targetCamX - state.camX) * Math.min(1, dt * 0.022);
+    state.camTilt += (targetTilt - state.camTilt) * Math.min(1, dt * 0.022);
+
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 0.045);
+    if (state.flashRed > 0) state.flashRed = Math.max(0, state.flashRed - dt * 0.003);
+    if (state.flashWhite > 0) state.flashWhite = Math.max(0, state.flashWhite - dt * 0.004);
+
+    if (state.speechTimer > 0 && state.phase !== 'dialogue') {
+      state.speechTimer -= dt;
+      if (state.speechTimer <= 0) speechEl.classList.remove('show');
+    }
+    if (state.bannerTimer > 0) {
+      state.bannerTimer -= dt;
+      if (state.bannerTimer <= 0) bannerEl.classList.remove('show');
+    }
+    if (state.counterWindow > 0) state.counterWindow = Math.max(0, state.counterWindow - dt);
+
+    // Частицы
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.type === 'tooth') {
+        p.vy += 0.42;
+        p.rot += p.vrot;
+      }
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    if (state.phase !== 'fight') return;
+
+    if (state.playerTimer > 0) {
+      state.playerTimer -= dt;
+      if (state.playerTimer <= 0) state.playerAction = 'idle';
+    }
+
+    const lvl = LEVELS[currentLevelIdx];
+
+    if (state.enemyState === 'idle') {
+      state.nextAttackIn -= dt;
+      if (state.nextAttackIn <= 0) {
+        const fromL = Math.random() < 0.5;
+        state.enemyState = fromL ? 'windupL' : 'windupR';
+        state.enemyDuration = lvl.windupMs + state.teethLeft * 14;
+        state.enemyTimer = state.enemyDuration;
+        sfx.windup();
+      }
+    } else if (state.enemyState === 'windupL' || state.enemyState === 'windupR') {
+      state.enemyTimer -= dt;
+      if (state.enemyTimer <= 0) {
+        const fromL = state.enemyState === 'windupL';
+        state.enemyState = fromL ? 'attackL' : 'attackR';
+        state.enemyDuration = 220;
+        state.enemyTimer = 220;
+
+        // Замах слева -> уклоняться вправо (dodgeR)
+        const dodged = (fromL && state.playerAction === 'dodgeR') ||
+                       (!fromL && state.playerAction === 'dodgeL');
+
+        if (dodged) {
+          state.counterWindow = 780;
+          showBanner('УКЛОН! БЕЙ!', '#3a86ff', 680);
+          sfx.whoosh();
+        } else {
+          state.playerHp--;
+          state.hitCombo = 0;
+          state.flashRed = 0.72;
+          state.shake = 18;
+          updateHud();
+          sfx.playerHit();
+          haptic('error');
+          showBanner('ПРОПУСТИЛ!', '#e63946', 480);
+
+          if (state.playerHp <= 0) {
+            state.phase = 'ko_lose';
+            sfx.lose();
+            setTimeout(openDefeatMenu, 650);
+          }
+        }
+      }
+    } else if (state.enemyState !== 'ko') {
+      state.enemyTimer -= dt;
+      if (state.enemyTimer <= 0) {
+        state.enemyState = 'idle';
+        state.nextAttackIn = lvl.pauseMin + Math.random() * (lvl.pauseMax - lvl.pauseMin);
+      }
+    }
+  }
+
+  // =========================================================
+  // ОТРИСОВКА
+  // =========================================================
+  function drawCoverImage(img, ox, oy, w, h) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const scale = Math.max(w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, ox + (w - dw) / 2, oy + (h - dh) / 2, dw, dh);
+  }
+
+  function draw() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const now = performance.now();
+    const lvl = LEVELS[currentLevelIdx];
+
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+
+    // Тряска
+    if (state.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+
+    // Лёгкий завал горизонта при уклоне
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(state.camTilt);
+    ctx.translate(-w / 2, -h / 2);
+
+    // 1. ФОН С ПАРАЛЛАКСОМ
+    const bgAsset = assetCache[lvl.bg];
+    if (bgAsset && bgAsset.ready) {
+      drawCoverImage(bgAsset.el, state.camX * 0.35 - 35, -20, w + 70, h + 40);
+    } else {
+      ctx.fillStyle = '#1f2428';
+      ctx.fillRect(-50, -50, w + 100, h + 100);
+    }
+
+    // Затемняющая виньетка по краям для контраста
+    const vig = ctx.createRadialGradient(w / 2, h * 0.45, w * 0.25, w / 2, h * 0.5, Math.max(w, h) * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.58)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(-50, -50, w + 100, h + 100);
+
+    // 2. СОПЕРНИК (СПРАЙТ + ЖИВАЯ 60 FPS АНИМАЦИЯ)
+    let spriteKey = 'idle';
+    let flipX = false;
+    let ex = w / 2 + state.camX;
+    let ey = h * 0.56;
+    let scaleX = 1;
+    let scaleY = 1;
+    let rot = 0;
+
+    if (state.enemyState === 'idle') {
+      // Дыхание и покачивание
+      ex += Math.sin(now * 0.0032) * 8;
+      ey += Math.sin(now * 0.0064) * 5;
+      scaleY = 1 + Math.sin(now * 0.005) * 0.02;
+      scaleX = 1 - Math.sin(now * 0.005) * 0.01;
+    } else if (state.enemyState === 'windupL' || state.enemyState === 'windupR') {
+      spriteKey = 'windup';
+      const isL = state.enemyState === 'windupL';
+      flipX = (isL && lvl.windupNativeSide === 'R') || (!isL && lvl.windupNativeSide === 'L');
+      // Дрожь напряжения перед ударом
+      ex += (isL ? -16 : 16) + (Math.random() - 0.5) * 4;
+      scaleX = 1.04;
+      scaleY = 1.04;
+    } else if (state.enemyState === 'attackL' || state.enemyState === 'attackR') {
+      spriteKey = 'windup';
+      const isL = state.enemyState === 'attackL';
+      flipX = (isL && lvl.windupNativeSide === 'R') || (!isL && lvl.windupNativeSide === 'L');
+      // Резкий выпад в камеру
+      scaleX = 1.24;
+      scaleY = 1.24;
+      ey += 22;
+    } else if (state.enemyState === 'hitL' || state.enemyState === 'hitR') {
+      spriteKey = 'hit';
+      const isL = state.enemyState === 'hitL'; // игрок ударил левой -> удар приходит слева -> зеркалим hit (т.к. на спрайте кулак справа)
+      flipX = isL;
+      const p = state.enemyTimer / Math.max(1, state.enemyDuration);
+      ex += (isL ? 28 : -28) * p;
+      rot = (isL ? 0.14 : -0.14) * p;
+      scaleX = 0.96;
+      scaleY = 1.04;
+    } else if (state.enemyState === 'ko') {
+      spriteKey = 'ko';
+      ey += 48;
+      rot = 0.18;
+    }
+
+    const spAsset = assetCache[lvl.sprites[spriteKey]];
+    const spSize = Math.min(w * 0.96, h * 0.74);
+
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.rotate(rot);
+    ctx.scale(flipX ? -scaleX : scaleX, scaleY);
+
+    if (spAsset && spAsset.ready) {
+      ctx.drawImage(spAsset.el, -spSize / 2, -spSize / 2, spSize, spSize);
+    } else {
+      // Заглушка, если картинки ещё не положены в img/
+      ctx.fillStyle = '#2b2b36';
+      ctx.fillRect(-90, -110, 180, 220);
+      ctx.strokeStyle = '#ffbe0b';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(-90, -110, 180, 220);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lvl.name, 0, -10);
+      ctx.font = '12px sans-serif';
+      ctx.fillText('Положи фото в img/', 0, 18);
+    }
+    ctx.restore();
+
+    // Подсказка направления уклона при замахе
+    if (state.enemyState === 'windupL' || state.enemyState === 'windupR') {
+      const fromL = state.enemyState === 'windupL';
+      ctx.save();
+      ctx.fillStyle = '#ffbe0b';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 5;
+      ctx.font = '900 26px Impact, sans-serif';
+      ctx.textAlign = 'center';
+      const txt = fromL ? '⚠️ УКЛОН ➡️' : '⬅️ УКЛОН ⚠️';
+      ctx.strokeText(txt, w / 2, h * 0.16);
+      ctx.fillText(txt, w / 2, h * 0.16);
+      ctx.restore();
+    }
+
+    // 3. КУЛАКИ ИГРОКА ВНИЗУ ЭКРАНА
+    if (state.phase === 'fight') {
+      const baseY = h + 10;
+      const drawFist = (fx, fy, isPunching, isRight) => {
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.scale(isRight ? -1 : 1, 1);
+        const s = isPunching ? 1.15 : 1;
+        ctx.scale(s, s);
+        // Предплечье + кулак в комикс-стиле
+        ctx.fillStyle = '#2b2d42';
+        ctx.fillRect(-38, 12, 76, 80);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-38, 12, 76, 80);
+
+        ctx.fillStyle = '#e0ac69';
+        ctx.beginPath();
+        ctx.roundRect(-42, -40, 84, 62, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        // Пальцы
+        ctx.beginPath();
+        ctx.moveTo(-20, -40); ctx.lineTo(-20, -8);
+        ctx.moveTo(2, -40); ctx.lineTo(2, -8);
+        ctx.moveTo(22, -40); ctx.lineTo(22, -8);
+        ctx.stroke();
+
+        // Золотой перстень «Тяжёлая рука», если куплен!
+        if (save.ring) {
+          ctx.fillStyle = '#ffd700';
+          ctx.fillRect(3, -24, 18, 14);
+          ctx.strokeRect(3, -24, 18, 14);
+        }
+        ctx.restore();
+      };
+
+      const lPunch = state.playerAction === 'punchL';
+      const rPunch = state.playerAction === 'punchR';
+      drawFist(lPunch ? w * 0.42 : w * 0.22, lPunch ? h * 0.56 : baseY, lPunch, false);
+      drawFist(rPunch ? w * 0.58 : w * 0.78, rPunch ? h * 0.56 : baseY, rPunch, true);
+    }
+
+    // 4. ЧАСТИЦЫ (ЗУБЫ И ИСКРЫ)
+    state.particles.forEach(p => {
+      if (p.type === 'tooth') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.isGold ? '#ffd700' : '#ffffff';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-9, -11, 18, 22, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+    });
+
+    ctx.restore();
+
+    // Вспышки удара
+    if (state.flashRed > 0) {
+      ctx.fillStyle = `rgba(220, 20, 40, ${state.flashRed})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (state.flashWhite > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${state.flashWhite})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+
+  function loop(ts) {
+    const dt = Math.min(50, ts - lastTs);
+    lastTs = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  openMainMenu();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
