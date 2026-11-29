@@ -459,7 +459,6 @@
   // =========================================================
   // МОНЕТИЗАЦИЯ (Telegram Stars + Adsgram)
   // =========================================================
-  localStorage.clear();
   const DEMO_STARS = false;
 const DEMO_ADS = false;
   const ADSGRAM_BLOCK_ID = '62584';
@@ -498,37 +497,53 @@ const DEMO_ADS = false;
   }
 
   async function payWithStars(itemId, starsPrice, onSuccess) {
-    if (DEMO_STARS) {
-      showBanner(`ОПЛАЧЕНО ${starsPrice} ⭐ (ДЕМО)`, '#ffbe0b', 900);
-      haptic('success');
-      onSuccess();
-      return;
-    }
-    const tg = getTg();
-    if (!tg || !tg.openInvoice) {
-      alert('Оплата Stars доступна внутри Telegram');
-      return;
-    }
-const { url } = await fetch('https://zuboboi-stars.mmsgmm.workers.dev/create-invoice?item=' + itemId).then(r => r.json());
-tg.openInvoice(url, (status) => { if (status === 'paid') onSuccess(); });
+  if (DEMO_STARS) {
+    showBanner(`ОПЛАЧЕНО ${starsPrice} ⭐ (ДЕМО)`, '#ffbe0b', 900);
+    haptic('success');
+    onSuccess();
+    return;
   }
+  const tg = getTg();
+  if (!tg || !tg.openInvoice) {
+    alert('Оплата Stars доступна только внутри Telegram');
+    return;
+  }
+  try {
+    const res = await fetch('https://zuboboi-stars.mmsgmm.workers.dev/create-invoice?item=' + itemId);
+    const data = await res.json();
+    if (!data.url) throw new Error(data.error || 'Сервер не вернул ссылку');
+    tg.openInvoice(data.url, (status) => {
+      if (status === 'paid') onSuccess();
+    });
+  } catch (e) {
+    alert('Ошибка Stars (включи VPN на телефоне): ' + e.message);
+  }
+}
 
-  async function watchRewardedAd(onReward) {
-    if (save.vip) { onReward(); return; }
-    if (DEMO_ADS) {
-      showBanner('РЕКЛАМА ПРОСМОТРЕНА (ДЕМО)', '#3a86ff', 900);
-      setTimeout(onReward, 600);
-      return;
+async function watchRewardedAd(onReward) {
+  if (save.vip) { onReward(); return; }
+  if (DEMO_ADS) {
+    showBanner('РЕКЛАМА ПРОСМОТРЕНА (ДЕМО)', '#3a86ff', 900);
+    setTimeout(onReward, 600);
+    return;
+  }
+  if (!window.Adsgram) {
+    alert('Библиотека Adsgram не загрузилась');
+    return;
+  }
+  try {
+    const AdController = window.Adsgram.init({
+      blockId: ADSGRAM_BLOCK_ID,
+      debug: true // включает тестовый ролик до завершения модерации
+    });
+    const result = await AdController.show();
+    if (result && result.done !== false) {
+      onReward();
     }
-    if (window.Adsgram) {
-      try {
-        const AdController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
-        await AdController.show();
-        onReward();
-      } catch (e) {
-        showBanner('РЕКЛАМА НЕ ЗАГРУЗИЛАСЬ', '#e63946', 1000);
-      }
-    }
+  } catch (e) {
+    showBanner('РЕКЛАМА НЕ ЗАГРУЗИЛАСЬ', '#e63946', 1000);
+  }
+}
   }
 
   // =========================================================
