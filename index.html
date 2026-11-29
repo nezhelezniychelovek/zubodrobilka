@@ -533,8 +533,8 @@ async function watchRewardedAd(onReward) {
   }
   try {
     const AdController = window.Adsgram.init({
-      blockId: ADSGRAM_BLOCK_ID,
-      debug: true // включает тестовый ролик до завершения модерации
+      blockId: ADSGRAM_BLOCK_ID
+      //debug: true // включает тестовый ролик до завершения модерации
     });
     const result = await AdController.show();
     if (result && result.done !== false) {
