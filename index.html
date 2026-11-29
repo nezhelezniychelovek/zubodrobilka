@@ -509,7 +509,7 @@ const DEMO_ADS = false;
     return;
   }
   try {
-    const res = await fetch('https://zuboboi-stars.mmsgmm.workers.dev/create-invoice?item=' + itemId);
+  const res = await fetch('https://functions.yandexcloud.net/d4e7qtjrc0bt7hio2dp3?item=' + itemId);
     const data = await res.json();
     if (!data.url) throw new Error(data.error || 'Сервер не вернул ссылку');
     tg.openInvoice(data.url, (status) => {
