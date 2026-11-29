@@ -1612,7 +1612,7 @@ async function watchRewardedAd(onReward) {
           ctx.save();
           ctx.translate(fx, fy);
           ctx.rotate(angle);
-          ctx.scale(isRight ? -scale : scale, scale);
+          ctx.scale(isRight ? scale : -scale, scale);
           ctx.drawImage(fistAsset.el, -fw / 2, -fh, fw, fh);
           ctx.restore();
         };
