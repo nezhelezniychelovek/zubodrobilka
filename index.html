@@ -127,7 +127,7 @@
     .banner {
       pointer-events: none;
       position: absolute;
-      top: 50%;
+      top: 42%;
       left: 50%;
       transform: translate(-50%, -50%) rotate(-4deg);
       font-size: 28px;
@@ -141,13 +141,13 @@
 
     .banner.show { opacity: 1; }
 
-    /* Экран предъявы (выбор дерзкого ответа) */
+    /* Экран предъявы */
     .dialogue-box {
       position: absolute;
       left: 0;
       right: 0;
       bottom: 0;
-      background: linear-gradient(to top, rgba(10,10,14,0.97) 75%, rgba(10,10,14,0));
+      background: linear-gradient(to top, rgba(10,10,14,0.97) 78%, rgba(10,10,14,0));
       padding: 26px 14px 16px;
       display: flex;
       flex-direction: column;
@@ -166,6 +166,8 @@
     }
 
     .reply-btn {
+      width: 100%;
+      margin-bottom: 6px;
       background: #23232e;
       color: #fff;
       border: 3px solid #000;
@@ -184,7 +186,7 @@
       box-shadow: 1px 1px 0 #000;
     }
 
-    /* Оверлеи (Меню, Магазин, Поражение, Победа) */
+    /* Оверлеи */
     .overlay {
       position: absolute;
       inset: 0;
@@ -269,16 +271,8 @@
       text-transform: uppercase;
     }
 
-    .btn-main.gold {
-      background: #ffbe0b;
-      color: #000;
-    }
-
-    .btn-main.blue {
-      background: #3a86ff;
-      color: #fff;
-    }
-
+    .btn-main.gold { background: #ffbe0b; color: #000; }
+    .btn-main.blue { background: #3a86ff; color: #fff; }
     .btn-main.dark {
       background: #2b2b36;
       font-family: system-ui, sans-serif;
@@ -393,27 +387,24 @@
     <div class="speech" id="speechEl"></div>
     <div class="banner" id="bannerEl"></div>
 
-    <!-- Предъява перед боем -->
     <div class="dialogue-box hidden" id="dialogueBox">
       <div class="enemy-tag" id="dialogueEnemyName"></div>
       <div id="replyList"></div>
     </div>
 
-    <!-- Стартовое / финальное меню -->
     <div class="overlay" id="menuOverlay">
       <div class="card">
         <h1 id="menuTitle">ВЕЧЕР НА РАЙОНЕ</h1>
-        <p id="menuDesc">Пройди 3 точки района и выбей все зубы местным авторитетам. Видишь замах — жми <b>УКЛОН</b> в другую сторону и лови <b>КОНТРАТАКУ</b>!</p>
+        <p id="menuDesc"></p>
         <div class="stage-pills" id="stagePills"></div>
         <div id="menuActions"></div>
       </div>
     </div>
 
-    <!-- Ларёк (Монетизация) -->
     <div class="overlay hidden" id="shopOverlay">
       <div class="card">
         <h1>ЛАРЁК ПЛЮШЕК</h1>
-        <p id="shopHint">Прокачайся за Telegram Stars ⭐</p>
+        <p>Прокачайся за Telegram Stars ⭐</p>
 
         <div class="shop-item">
           <div>
@@ -454,24 +445,19 @@
 <script>
 (() => {
   // =========================================================
-  // НАСТРОЙКИ МОНЕТИЗАЦИИ (Telegram Stars + Adsgram)
-  // Пока DEMO_MODE = true, покупки и реклама работают в тестовом режиме
+  // МОНЕТИЗАЦИЯ (Telegram Stars + Adsgram)
   // =========================================================
   const DEMO_MODE = true;
-  const ADSGRAM_BLOCK_ID = 'int-0000'; // Заменишь на свой blockId из Adsgram
+  const ADSGRAM_BLOCK_ID = 'int-0000';
 
   function getTg() {
     return window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   }
 
-  function initTg() {
+  setTimeout(() => {
     const tg = getTg();
-    if (tg) {
-      tg.ready();
-      tg.expand();
-    }
-  }
-  setTimeout(initTg, 300);
+    if (tg) { tg.ready(); tg.expand(); }
+  }, 300);
 
   function haptic(type = 'medium') {
     const tg = getTg();
@@ -481,8 +467,7 @@
     }
   }
 
-  // Сохранение покупок и прогресса
-  const SAVE_KEY = 'zuboboy_save_v1';
+  const SAVE_KEY = 'zuboboy_save_v2';
   let save = { ring: false, jaw: false, vip: false, cleared: [false, false, false] };
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -493,7 +478,6 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
   }
 
-  // Оплата Stars (готовый хук под tg.openInvoice)
   async function payWithStars(itemId, starsPrice, onSuccess) {
     if (DEMO_MODE) {
       showBanner(`ОПЛАЧЕНО ${starsPrice} ⭐ (ДЕМО)`, '#ffbe0b', 900);
@@ -506,17 +490,12 @@
       alert('Оплата Stars доступна внутри Telegram');
       return;
     }
-    // В продакшене тут запрос к твоему боту за invoiceUrl:
     // const { url } = await fetch('/api/create-invoice?item=' + itemId).then(r => r.json());
     // tg.openInvoice(url, (status) => { if (status === 'paid') onSuccess(); });
   }
 
-  // Просмотр рекламы за «Второе дыхание» (готовый хук под Adsgram)
   async function watchRewardedAd(onReward) {
-    if (save.vip) {
-      onReward();
-      return;
-    }
+    if (save.vip) { onReward(); return; }
     if (DEMO_MODE) {
       showBanner('РЕКЛАМА ПРОСМОТРЕНА (ДЕМО)', '#3a86ff', 900);
       setTimeout(onReward, 600);
@@ -534,7 +513,7 @@
   }
 
   // =========================================================
-  // УРОВНИ, ПЕРСОНАЖИ И ПРЕДЪЯВЫ
+  // УРОВНИ, ХАРАКТЕРИСТИКИ, ДЕРЗКИЕ ДИАЛОГИ И ОЗВУЧКА
   // =========================================================
   const LEVELS = [
     {
@@ -548,21 +527,32 @@
         hit: 'img/sery_hit.jpg',
         ko: 'img/sery_ko.jpg'
       },
-      windupNativeSide: 'L', // кулак на картинке слева
+      windupNativeSide: 'L',
       teethCount: 8,
       hasGoldTooth: false,
-      windupMs: 640,
-      pauseMin: 850,
-      pauseMax: 1350,
+      windupMs: 560,
+      pauseMin: 650,
+      pauseMax: 1100,
+      baseDodgeChance: 0.14,
       introLine: 'Слышь, мелочь есть? А если найду?',
+      introAudio: 'audio/sery_intro.mp3',
       replies: [
-        'В кармане только левый и правый',
-        'Себе на стоматолога копишь?',
-        'Я тут живу, подвинься'
+        'У меня только сдача — и сразу в челюсть',
+        'Я на твои зубы уже ипотеку оформил',
+        'Ты чё, коллектор с Авито?'
       ],
       aggroLine: 'Ну всё, дядя, ты договорился!',
-      phrasesNormal: ['Чё дёргаешься?!', 'Ща прикурить дам!', 'Не в тот подъезд зашёл!'],
-      phrasesLisp: ['Фы фто творифь?!', 'Мои фубы, гад!', 'Эй, флыфь, фватит!']
+      aggroAudio: 'audio/sery_aggro.mp3',
+      phrasesNormal: [
+        { text: 'Чё дёргаешься?!', audio: 'audio/sery_n1.mp3' },
+        { text: 'Ща прикурить дам!', audio: 'audio/sery_n2.mp3' },
+        { text: 'Не в тот подъезд зашёл!', audio: 'audio/sery_n3.mp3' }
+      ],
+      phrasesLisp: [
+        { text: 'Фы фто творифь?!', audio: 'audio/sery_l1.mp3' },
+        { text: 'Мои фубы, гад!', audio: 'audio/sery_l2.mp3' },
+        { text: 'Эй, флыфь, фватит!', audio: 'audio/sery_l3.mp3' }
+      ]
     },
     {
       id: 'vitya',
@@ -578,18 +568,29 @@
       windupNativeSide: 'L',
       teethCount: 8,
       hasGoldTooth: false,
-      windupMs: 530,
-      pauseMin: 550,
-      pauseMax: 1200,
+      windupMs: 470,
+      pauseMin: 480,
+      pauseMax: 950,
+      baseDodgeChance: 0.20,
       introLine: 'Эй, земеля! Дай на опохмел, не жмись!',
+      introAudio: 'audio/vitya_intro.mp3',
       replies: [
-        'Могу выписать только с правой',
-        'Тебе уже хватит, иди спать',
-        'Ларёк закрыт, зубы на выход'
+        'Тебе сейчас белка скорую вызовет',
+        'Угощаю коктейлем «Левый-Правый»',
+        'Дядя, у тебя печень уже в розыске'
       ],
       aggroLine: 'Ах ты щенок! Да я в ВДВ служил!',
-      phrasesNormal: ['Ик! Стой ровно!', 'Ща как вмажу!', 'Не уважительно!'],
-      phrasesLisp: ['Фука, по фёкам бьёфь!', 'Где моя фелюфть?!', 'Ик... фтоб тебя!']
+      aggroAudio: 'audio/vitya_aggro.mp3',
+      phrasesNormal: [
+        { text: 'Ик! Стой ровно!', audio: 'audio/vitya_n1.mp3' },
+        { text: 'Ща как вмажу!', audio: 'audio/vitya_n2.mp3' },
+        { text: 'Не уважительно!', audio: 'audio/vitya_n3.mp3' }
+      ],
+      phrasesLisp: [
+        { text: 'Фука, по фёкам бьёфь!', audio: 'audio/vitya_l1.mp3' },
+        { text: 'Где моя фелюфть?!', audio: 'audio/vitya_l2.mp3' },
+        { text: 'Ик... фтоб тебя!', audio: 'audio/vitya_l3.mp3' }
+      ]
     },
     {
       id: 'kaban',
@@ -602,26 +603,37 @@
         hit: 'img/kaban_hit.jpg',
         ko: 'img/kaban_ko.jpg'
       },
-      windupNativeSide: 'R', // кулак на картинке справа
+      windupNativeSide: 'R',
       teethCount: 10,
-      hasGoldTooth: true, // последний зуб — золотой!
-      windupMs: 440,
-      pauseMin: 450,
-      pauseMax: 900,
-      introLine: 'Ты чё моих пацанов трогал? Терпила, сюда иди.',
+      hasGoldTooth: true,
+      windupMs: 410,
+      pauseMin: 400,
+      pauseMax: 800,
+      baseDodgeChance: 0.27,
+      introLine: 'Ты вообще в курсе, чей это район, клоун? Я тут за всё отвечаю.',
+      introAudio: 'audio/kaban_intro.mp3',
       replies: [
-        'Твой золотой зуб мне нужнее',
-        'Ща и с тобой разберёмся',
-        'Меньше слов — держи в табло'
+        'Тогда отвечай, почему у тебя асфальт такой кривой',
+        'У тебя цепь с Вайлдберриз, не понтуйся',
+        'Отлично, значит, за свои зубы тоже сам ответишь'
       ],
-      aggroLine: 'Я тебя в асфальт закатаю!',
-      phrasesNormal: ['Слабо бьёшь!', 'Это мой район!', 'Ща челюсть сломаю!'],
-      phrasesLisp: ['Фофем оборфел?!', 'Не трогай фолотой фуб!', 'Я те фейфаф вфажу!']
+      aggroLine: 'Я тебя сейчас в асфальт закатаю!',
+      aggroAudio: 'audio/kaban_aggro.mp3',
+      phrasesNormal: [
+        { text: 'Слабо бьёшь!', audio: 'audio/kaban_n1.mp3' },
+        { text: 'Это мой район!', audio: 'audio/kaban_n2.mp3' },
+        { text: 'Ща челюсть сломаю!', audio: 'audio/kaban_n3.mp3' }
+      ],
+      phrasesLisp: [
+        { text: 'Фофем оборфел?!', audio: 'audio/kaban_l1.mp3' },
+        { text: 'Не трогай фолотой фуб!', audio: 'audio/kaban_l2.mp3' },
+        { text: 'Я те фейфаф вфажу!', audio: 'audio/kaban_l3.mp3' }
+      ]
     }
   ];
 
   // =========================================================
-  // ЗАГРУЗКА КАРТИНОК + АВТОВЫРЕЗКА БЕЛОГО ФОНА (BFS по краям)
+  // ЗАГРУЗКА КАРТИНОК + АВТОВЫРЕЗКА БЕЛОГО ФОНА
   // =========================================================
   const assetCache = {};
 
@@ -641,16 +653,11 @@
 
       const isBg = (idx) => {
         const r = d[idx], g = d[idx + 1], b = d[idx + 2];
-        return r > 228 && g > 228 && b > 228 && Math.abs(r - g) < 18 && Math.abs(g - b) < 18;
+        return r > 226 && g > 226 && b > 226 && Math.abs(r - g) < 20 && Math.abs(g - b) < 20;
       };
 
-      // Стартуем со всех 4 границ (внутренние белые зубы и глаза не задеваем!)
-      for (let i = 0; i < w; i++) {
-        queue.push(i, (h - 1) * w + i);
-      }
-      for (let j = 0; j < h; j++) {
-        queue.push(j * w, j * w + (w - 1));
-      }
+      for (let i = 0; i < w; i++) queue.push(i, (h - 1) * w + i);
+      for (let j = 0; j < h; j++) queue.push(j * w, j * w + (w - 1));
 
       let head = 0;
       while (head < queue.length) {
@@ -673,7 +680,6 @@
       x.putImageData(imgData, 0, 0);
       return c;
     } catch (e) {
-      // На file:// Chrome блокирует getImageData — вернём оригинал (на GitHub Pages/HTTPS вырежется чисто)
       return img;
     }
   }
@@ -684,28 +690,26 @@
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      assetCache[src] = {
-        ready: true,
-        el: cutBg ? removeWhiteBg(img) : img
-      };
+      assetCache[src] = { ready: true, el: cutBg ? removeWhiteBg(img) : img };
     };
-    img.onerror = () => {
-      assetCache[src] = { ready: false, el: null };
-    };
+    img.onerror = () => { assetCache[src] = { ready: false, el: null }; };
     img.src = src;
   }
 
-  // Предзагрузка всех фонов и спрайтов
+  // Предзагрузка фонов, врагов и кулаков игрока
+  loadImage('img/fist_normal.jpg', true);
+  loadImage('img/fist_ring.jpg', true);
   LEVELS.forEach(lvl => {
     loadImage(lvl.bg, false);
     Object.values(lvl.sprites).forEach(s => loadImage(s, true));
   });
 
   // =========================================================
-  // ЗВУК (Web Audio API + хук под будущую MP3 озвучку)
+  // ЗВУК (Web Audio SFX + MP3 озвучка из audio/)
   // =========================================================
   let audioCtx = null;
   let muted = false;
+  let currentVoice = null;
 
   function initAudio() {
     if (!audioCtx) {
@@ -713,6 +717,20 @@
       if (Ctx) audioCtx = new Ctx();
     }
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playVoice(src) {
+    if (muted || !src) return;
+    try {
+      if (currentVoice) {
+        currentVoice.pause();
+        currentVoice.currentTime = 0;
+      }
+      const a = new Audio(src);
+      a.volume = 0.95;
+      currentVoice = a;
+      a.play().catch(() => {}); // если файла ещё нет в audio/ — тихо игнорируем
+    } catch (e) {}
   }
 
   function playNoise(dur, freq = 800, vol = 0.25) {
@@ -750,7 +768,9 @@
   const sfx = {
     whoosh: () => playNoise(0.07, 1300, 0.14),
     dodge: () => playTone(240, 520, 0.1, 'triangle', 0.14),
+    enemyDodge: () => playTone(480, 260, 0.1, 'triangle', 0.16),
     hit: () => { playTone(160, 48, 0.11, 'sawtooth', 0.28); playNoise(0.08, 520, 0.28); },
+    blocked: () => playTone(120, 90, 0.08, 'square', 0.15),
     tooth: () => {
       playTone(190, 42, 0.14, 'sawtooth', 0.32);
       playNoise(0.11, 950, 0.34);
@@ -762,13 +782,13 @@
       setTimeout(() => playTone(1600, 2200, 0.22, 'triangle', 0.2), 110);
     },
     playerHit: () => { playTone(95, 28, 0.24, 'sawtooth', 0.38); playNoise(0.18, 280, 0.38); },
-    windup: () => playTone(280, 440, 0.1, 'square', 0.07),
+    windup: () => playTone(280, 460, 0.1, 'square', 0.08),
     win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f, 0.14, 'square', 0.16), i * 100)),
     lose: () => [280, 220, 170, 100].forEach((f, i) => setTimeout(() => playTone(f, f * 0.9, 0.18, 'sawtooth', 0.2), i * 130))
   };
 
   // =========================================================
-  // DOM ЭЛЕМЕНТЫ
+  // DOM
   // =========================================================
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
@@ -790,6 +810,7 @@
   muteBtn.addEventListener('click', () => {
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
+    if (muted && currentVoice) currentVoice.pause();
   });
 
   // =========================================================
@@ -798,23 +819,26 @@
   let currentLevelIdx = 0;
 
   let state = {
-    phase: 'menu', // menu, dialogue, fight, ko_win, ko_lose
+    phase: 'menu',
     startTime: 0,
     playerHp: 5,
     maxHp: 5,
     playerAction: 'idle', // idle, punchL, punchR, dodgeL, dodgeR
     playerTimer: 0,
+    playerDuration: 1,
+    punchCooldown: 0,
     counterWindow: 0,
+    lastPunchSide: null,
+    sameSideStreak: 0,
 
     teethLeft: 8,
     teethTotal: 8,
     hitCombo: 0,
-    enemyState: 'idle', // idle, windupL, windupR, attackL, attackR, hitL, hitR, ko
+    enemyState: 'idle', // idle, windupL, windupR, attackL, attackR, hitL, hitR, dodgeL, dodgeR, ko
     enemyTimer: 0,
     enemyDuration: 1,
-    nextAttackIn: 1200,
+    nextAttackIn: 1000,
 
-    // Juice / плавность
     hitStop: 0,
     camX: 0,
     camTilt: 0,
@@ -826,18 +850,14 @@
     bannerTimer: 0
   };
 
-  function getMaxHp() {
-    return save.jaw ? 7 : 5;
-  }
+  function getMaxHp() { return save.jaw ? 7 : 5; }
+  function getHitsPerTooth() { return save.ring ? 2 : 3; }
 
-  function getHitsPerTooth() {
-    return save.ring ? 2 : 3;
-  }
-
-  function say(text, ms = 1600) {
+  function say(text, ms = 1600, audioSrc = null) {
     speechEl.textContent = text;
     speechEl.classList.add('show');
     state.speechTimer = ms;
+    if (audioSrc) playVoice(audioSrc);
   }
 
   function showBanner(text, color = '#ffd166', ms = 650) {
@@ -860,7 +880,7 @@
   }
 
   // =========================================================
-  // МАГАЗИН (ЛАРЁК ПЛЮШЕК)
+  // МАГАЗИН
   // =========================================================
   function renderShop() {
     const ringBtn = document.getElementById('buyRingBtn');
@@ -881,16 +901,13 @@
     renderShop();
     shopOverlay.classList.remove('hidden');
   });
-
   document.getElementById('shopCloseBtn').addEventListener('click', () => {
     shopOverlay.classList.add('hidden');
   });
-
   document.getElementById('buyRingBtn').addEventListener('click', () => {
     if (save.ring) return;
     payWithStars('ring', 35, () => { save.ring = true; persistSave(); renderShop(); });
   });
-
   document.getElementById('buyJawBtn').addEventListener('click', () => {
     if (save.jaw) return;
     payWithStars('jaw', 25, () => {
@@ -902,14 +919,13 @@
       updateHud();
     });
   });
-
   document.getElementById('buyVipBtn').addEventListener('click', () => {
     if (save.vip) return;
     payWithStars('vip', 50, () => { save.vip = true; persistSave(); renderShop(); });
   });
 
   // =========================================================
-  // МЕНЮ И ЭКРАН ПРЕДЪЯВЫ
+  // МЕНЮ И ПРЕДЪЯВЫ
   // =========================================================
   function renderStagePills() {
     stagePills.innerHTML = '';
@@ -930,7 +946,7 @@
     dialogueBox.classList.add('hidden');
     speechEl.classList.remove('show');
     menuTitle.textContent = 'ВЕЧЕР НА РАЙОНЕ';
-    menuDesc.innerHTML = 'Выбери точку на районе и выбей все зубы сопернику.<br>Видишь замах — жми <b>УКЛОН</b> в другую сторону и лови <b>КОНТРАТАКУ</b>!';
+    menuDesc.innerHTML = 'Выбери точку на районе и выбей все зубы сопернику.<br>Чередуй удары, а при замахе жми <b>УКЛОН</b> — сбить замах нельзя!';
     renderStagePills();
     menuActions.innerHTML = `
       <button class="btn-main" id="goFightBtn">ВЫЙТИ НА РАЙОН</button>
@@ -953,12 +969,14 @@
     state.teethTotal = lvl.teethCount;
     state.enemyState = 'idle';
     state.playerAction = 'idle';
+    state.lastPunchSide = null;
+    state.sameSideStreak = 0;
     state.particles = [];
     updateHud();
 
     menuOverlay.classList.add('hidden');
     dialogueEnemyName.textContent = `${lvl.place} • ${lvl.name}`;
-    say(lvl.introLine, 99999);
+    say(lvl.introLine, 99999, lvl.introAudio);
 
     replyList.innerHTML = '';
     lvl.replies.forEach(text => {
@@ -967,7 +985,7 @@
       btn.textContent = `«${text}»`;
       btn.onclick = () => {
         dialogueBox.classList.add('hidden');
-        say(lvl.aggroLine, 1200);
+        say(lvl.aggroLine, 1200, lvl.aggroAudio);
         sfx.windup();
         haptic('medium');
         setTimeout(() => beginFight(), 850);
@@ -982,7 +1000,7 @@
     state.startTime = performance.now();
     state.hitCombo = 0;
     state.counterWindow = 0;
-    state.nextAttackIn = 950;
+    state.nextAttackIn = 750;
     showBanner('БОЙ!', '#ffbe0b', 600);
   }
 
@@ -1004,7 +1022,7 @@
       state.playerHp = state.maxHp;
       state.enemyState = 'idle';
       state.playerAction = 'idle';
-      state.nextAttackIn = 1000;
+      state.nextAttackIn = 900;
       state.phase = 'fight';
       updateHud();
       menuOverlay.classList.add('hidden');
@@ -1089,7 +1107,7 @@
     spawnTooth(cx, cy, dir, isGold);
     spawnSparks(cx, cy, isGold ? 22 : 12, isGold ? '#ffd700' : '#ffffff');
 
-    state.hitStop = isGold ? 85 : 48; // смачный хит-стоп!
+    state.hitStop = isGold ? 85 : 48;
     state.shake = isGold ? 22 : 15;
     state.flashWhite = 0.28;
 
@@ -1107,49 +1125,96 @@
       sfx.win();
       haptic('success');
       setTimeout(openVictoryMenu, 950);
-    } else if (state.teethLeft <= Math.ceil(state.teethTotal / 2)) {
-      say(lvl.phrasesLisp[Math.floor(Math.random() * lvl.phrasesLisp.length)], 1300);
     } else {
-      say(lvl.phrasesNormal[Math.floor(Math.random() * lvl.phrasesNormal.length)], 1200);
+      const pool = state.teethLeft <= Math.ceil(state.teethTotal / 2) ? lvl.phrasesLisp : lvl.phrasesNormal;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      say(pick.text, 1300, pick.audio);
     }
   }
 
   // =========================================================
-  // ДЕЙСТВИЯ ИГРОКА (4 КНОПКИ)
+  // БОЁВКА (С УКЛОНЕНИЯМИ ВРАГА И НЕСБИВАЕМЫМ ЗАМАХОМ)
   // =========================================================
   function doPunch(side) {
-    if (state.phase !== 'fight' || state.playerAction !== 'idle') return;
+    if (state.phase !== 'fight') return;
+    if (state.playerAction !== 'idle' || state.punchCooldown > 0) return;
     initAudio();
 
     state.playerAction = side === 'L' ? 'punchL' : 'punchR';
-    state.playerTimer = 200;
+    state.playerDuration = 220;
+    state.playerTimer = 220;
+    state.punchCooldown = 270;
     sfx.whoosh();
 
-    if (state.enemyState !== 'ko') {
-      const isCounter = state.counterWindow > 0;
-      const dir = side === 'L' ? 1 : -1;
+    if (state.enemyState === 'ko') return;
 
-      state.enemyState = side === 'L' ? 'hitL' : 'hitR';
-      state.enemyDuration = isCounter ? 320 : 210;
-      state.enemyTimer = state.enemyDuration;
-      state.hitCombo++;
+    // 1. Замах и удар врага НЕЛЬЗЯ сбить обычным ударом!
+    if (state.enemyState === 'windupL' || state.enemyState === 'windupR' ||
+        state.enemyState === 'attackL' || state.enemyState === 'attackR') {
+      sfx.blocked();
+      showBanner('УКЛОНЯЙСЯ!', '#ffbe0b', 420);
+      return;
+    }
 
-      const cx = canvas.width / 2 + (side === 'L' ? -20 : 20);
-      const cy = canvas.height * 0.43;
+    // Если враг уже уклоняется — промах
+    if (state.enemyState === 'dodgeL' || state.enemyState === 'dodgeR') {
+      return;
+    }
 
-      if (isCounter || state.hitCombo >= getHitsPerTooth()) {
+    // Отслеживаем спам одной кнопки
+    if (state.lastPunchSide === side) {
+      state.sameSideStreak++;
+    } else {
+      state.lastPunchSide = side;
+      state.sameSideStreak = 1;
+    }
+
+    const lvl = LEVELS[currentLevelIdx];
+    const isCounter = state.counterWindow > 0;
+
+    // 2. Шанс, что соперник сам уклонится и сразу контратакует
+    // Во время твоего окна КОНТРАТАКИ враг уклониться не может
+    if (!isCounter) {
+      let dodgeChance = lvl.baseDodgeChance;
+      if (state.sameSideStreak === 2) dodgeChance += 0.25;
+      if (state.sameSideStreak >= 3) dodgeChance += 0.55; // наказание за спам одной кнопкой!
+
+      if (Math.random() < dodgeChance) {
+        state.enemyState = side === 'L' ? 'dodgeR' : 'dodgeL';
+        state.enemyDuration = 240;
+        state.enemyTimer = 240;
         state.hitCombo = 0;
-        state.counterWindow = 0;
-        if (isCounter) showBanner('КОНТРАТАКА! -ЗУБ', '#06d6a0', 600);
-        else showBanner('ХРУСТ! -ЗУБ', '#ffd166', 450);
-        knockOutTooth(dir);
-      } else {
-        sfx.hit();
-        haptic('medium');
-        state.hitStop = 32;
-        state.shake = 8;
-        spawnSparks(cx, cy, 7, '#ffd166');
+        state.sameSideStreak = 0;
+        // Сразу после своего уклона враг моментально замахивается!
+        state.nextAttackIn = 90;
+        sfx.enemyDodge();
+        showBanner('МИМО! ОН УКЛОНИЛСЯ!', '#ff9f1c', 550);
+        return;
       }
+    }
+
+    // 3. Чистое попадание
+    const dir = side === 'L' ? 1 : -1;
+    state.enemyState = side === 'L' ? 'hitL' : 'hitR';
+    state.enemyDuration = isCounter ? 300 : 195;
+    state.enemyTimer = state.enemyDuration;
+    state.hitCombo++;
+
+    const cx = canvas.width / 2 + (side === 'L' ? -20 : 20);
+    const cy = canvas.height * 0.43;
+
+    if (isCounter || state.hitCombo >= getHitsPerTooth()) {
+      state.hitCombo = 0;
+      state.counterWindow = 0;
+      if (isCounter) showBanner('КОНТРАТАКА! -ЗУБ', '#06d6a0', 600);
+      else showBanner('ХРУСТ! -ЗУБ', '#ffd166', 450);
+      knockOutTooth(dir);
+    } else {
+      sfx.hit();
+      haptic('medium');
+      state.hitStop = 32;
+      state.shake = 8;
+      spawnSparks(cx, cy, 7, '#ffd166');
     }
   }
 
@@ -1158,7 +1223,8 @@
     initAudio();
 
     state.playerAction = side === 'L' ? 'dodgeL' : 'dodgeR';
-    state.playerTimer = 330;
+    state.playerDuration = 340;
+    state.playerTimer = 340;
     sfx.dodge();
     haptic('light');
   }
@@ -1196,17 +1262,16 @@
   resize();
 
   // =========================================================
-  // ИГРОВОЙ ЦИКЛ (60 FPS + JUICE)
+  // ИГРОВОЙ ЦИКЛ
   // =========================================================
   let lastTs = performance.now();
 
   function update(dt) {
     if (state.hitStop > 0) {
       state.hitStop -= dt;
-      return; // хит-стоп замораживает кадр на долю секунды
+      return;
     }
 
-    // Плавная камера при уклоне
     const targetCamX = state.playerAction === 'dodgeL' ? -62 : (state.playerAction === 'dodgeR' ? 62 : 0);
     const targetTilt = state.playerAction === 'dodgeL' ? -0.045 : (state.playerAction === 'dodgeR' ? 0.045 : 0);
     state.camX += (targetCamX - state.camX) * Math.min(1, dt * 0.022);
@@ -1215,6 +1280,7 @@
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 0.045);
     if (state.flashRed > 0) state.flashRed = Math.max(0, state.flashRed - dt * 0.003);
     if (state.flashWhite > 0) state.flashWhite = Math.max(0, state.flashWhite - dt * 0.004);
+    if (state.punchCooldown > 0) state.punchCooldown = Math.max(0, state.punchCooldown - dt);
 
     if (state.speechTimer > 0 && state.phase !== 'dialogue') {
       state.speechTimer -= dt;
@@ -1226,7 +1292,6 @@
     }
     if (state.counterWindow > 0) state.counterWindow = Math.max(0, state.counterWindow - dt);
 
-    // Частицы
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
       p.life -= dt;
@@ -1253,7 +1318,7 @@
       if (state.nextAttackIn <= 0) {
         const fromL = Math.random() < 0.5;
         state.enemyState = fromL ? 'windupL' : 'windupR';
-        state.enemyDuration = lvl.windupMs + state.teethLeft * 14;
+        state.enemyDuration = Math.max(320, lvl.windupMs + state.teethLeft * 12);
         state.enemyTimer = state.enemyDuration;
         sfx.windup();
       }
@@ -1265,17 +1330,17 @@
         state.enemyDuration = 220;
         state.enemyTimer = 220;
 
-        // Замах слева -> уклоняться вправо (dodgeR)
         const dodged = (fromL && state.playerAction === 'dodgeR') ||
                        (!fromL && state.playerAction === 'dodgeL');
 
         if (dodged) {
-          state.counterWindow = 780;
+          state.counterWindow = 760;
           showBanner('УКЛОН! БЕЙ!', '#3a86ff', 680);
           sfx.whoosh();
         } else {
           state.playerHp--;
           state.hitCombo = 0;
+          state.sameSideStreak = 0;
           state.flashRed = 0.72;
           state.shake = 18;
           updateHud();
@@ -1293,14 +1358,17 @@
     } else if (state.enemyState !== 'ko') {
       state.enemyTimer -= dt;
       if (state.enemyTimer <= 0) {
+        const wasDodge = state.enemyState === 'dodgeL' || state.enemyState === 'dodgeR';
         state.enemyState = 'idle';
-        state.nextAttackIn = lvl.pauseMin + Math.random() * (lvl.pauseMax - lvl.pauseMin);
+        if (!wasDodge) {
+          state.nextAttackIn = lvl.pauseMin + Math.random() * (lvl.pauseMax - lvl.pauseMin);
+        }
       }
     }
   }
 
   // =========================================================
-  // ОТРИСОВКА
+  // ОТРИСОВКА (3:4 ПРИЖАТО К НИЗУ + НОВЫЕ КУЛАКИ)
   // =========================================================
   function drawCoverImage(img, ox, oy, w, h) {
     const iw = img.naturalWidth || img.width;
@@ -1320,17 +1388,15 @@
     ctx.save();
     ctx.clearRect(0, 0, w, h);
 
-    // Тряска
     if (state.shake > 0) {
       ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
     }
 
-    // Лёгкий завал горизонта при уклоне
     ctx.translate(w / 2, h / 2);
     ctx.rotate(state.camTilt);
     ctx.translate(-w / 2, -h / 2);
 
-    // 1. ФОН С ПАРАЛЛАКСОМ
+    // 1. ФОН
     const bgAsset = assetCache[lvl.bg];
     if (bgAsset && bgAsset.ready) {
       drawCoverImage(bgAsset.el, state.camX * 0.35 - 35, -20, w + 70, h + 40);
@@ -1339,33 +1405,29 @@
       ctx.fillRect(-50, -50, w + 100, h + 100);
     }
 
-    // Затемняющая виньетка по краям для контраста
     const vig = ctx.createRadialGradient(w / 2, h * 0.45, w * 0.25, w / 2, h * 0.5, Math.max(w, h) * 0.72);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.58)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = vig;
     ctx.fillRect(-50, -50, w + 100, h + 100);
 
-    // 2. СОПЕРНИК (СПРАЙТ + ЖИВАЯ 60 FPS АНИМАЦИЯ)
+    // 2. СОПЕРНИК (3:4, ЖЁСТКО ПРИЖАТ К НИЖНЕМУ КРАЮ АРЕНЫ)
     let spriteKey = 'idle';
     let flipX = false;
     let ex = w / 2 + state.camX;
-    let ey = h * 0.56;
+    let bottomY = h + 16; // чуть ниже края, чтобы при дыхании/тряске не было щели
     let scaleX = 1;
     let scaleY = 1;
     let rot = 0;
 
     if (state.enemyState === 'idle') {
-      // Дыхание и покачивание
       ex += Math.sin(now * 0.0032) * 8;
-      ey += Math.sin(now * 0.0064) * 5;
-      scaleY = 1 + Math.sin(now * 0.005) * 0.02;
-      scaleX = 1 - Math.sin(now * 0.005) * 0.01;
+      scaleY = 1 + Math.sin(now * 0.005) * 0.018;
+      scaleX = 1 - Math.sin(now * 0.005) * 0.009;
     } else if (state.enemyState === 'windupL' || state.enemyState === 'windupR') {
       spriteKey = 'windup';
       const isL = state.enemyState === 'windupL';
       flipX = (isL && lvl.windupNativeSide === 'R') || (!isL && lvl.windupNativeSide === 'L');
-      // Дрожь напряжения перед ударом
       ex += (isL ? -16 : 16) + (Math.random() - 0.5) * 4;
       scaleX = 1.04;
       scaleY = 1.04;
@@ -1373,52 +1435,56 @@
       spriteKey = 'windup';
       const isL = state.enemyState === 'attackL';
       flipX = (isL && lvl.windupNativeSide === 'R') || (!isL && lvl.windupNativeSide === 'L');
-      // Резкий выпад в камеру
-      scaleX = 1.24;
-      scaleY = 1.24;
-      ey += 22;
+      scaleX = 1.22;
+      scaleY = 1.22;
+      bottomY += 25;
     } else if (state.enemyState === 'hitL' || state.enemyState === 'hitR') {
       spriteKey = 'hit';
-      const isL = state.enemyState === 'hitL'; // игрок ударил левой -> удар приходит слева -> зеркалим hit (т.к. на спрайте кулак справа)
+      const isL = state.enemyState === 'hitL';
       flipX = isL;
       const p = state.enemyTimer / Math.max(1, state.enemyDuration);
       ex += (isL ? 28 : -28) * p;
-      rot = (isL ? 0.14 : -0.14) * p;
-      scaleX = 0.96;
-      scaleY = 1.04;
+      rot = (isL ? 0.11 : -0.11) * p;
+      scaleX = 0.97;
+      scaleY = 1.03;
+    } else if (state.enemyState === 'dodgeL' || state.enemyState === 'dodgeR') {
+      spriteKey = 'idle';
+      const isL = state.enemyState === 'dodgeL';
+      const p = Math.sin((state.enemyTimer / Math.max(1, state.enemyDuration)) * Math.PI);
+      ex += (isL ? -78 : 78) * p;
+      rot = (isL ? -0.14 : 0.14) * p;
     } else if (state.enemyState === 'ko') {
       spriteKey = 'ko';
-      ey += 48;
-      rot = 0.18;
+      bottomY += 75;
+      rot = 0.14;
     }
 
     const spAsset = assetCache[lvl.sprites[spriteKey]];
-    const spSize = Math.min(w * 0.96, h * 0.74);
+    const spH = Math.min(h * 0.88, w * 1.28);
+    const spW = spH * 0.75; // формат 3:4
 
     ctx.save();
-    ctx.translate(ex, ey);
+    // Точка опоры — низ по центру, чтобы враг стоял на «полу»
+    ctx.translate(ex, bottomY);
     ctx.rotate(rot);
     ctx.scale(flipX ? -scaleX : scaleX, scaleY);
 
     if (spAsset && spAsset.ready) {
-      ctx.drawImage(spAsset.el, -spSize / 2, -spSize / 2, spSize, spSize);
+      ctx.drawImage(spAsset.el, -spW / 2, -spH, spW, spH);
     } else {
-      // Заглушка, если картинки ещё не положены в img/
       ctx.fillStyle = '#2b2b36';
-      ctx.fillRect(-90, -110, 180, 220);
+      ctx.fillRect(-90, -240, 180, 240);
       ctx.strokeStyle = '#ffbe0b';
       ctx.lineWidth = 4;
-      ctx.strokeRect(-90, -110, 180, 220);
+      ctx.strokeRect(-90, -240, 180, 240);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(lvl.name, 0, -10);
-      ctx.font = '12px sans-serif';
-      ctx.fillText('Положи фото в img/', 0, 18);
+      ctx.fillText(lvl.name, 0, -130);
     }
     ctx.restore();
 
-    // Подсказка направления уклона при замахе
+    // Подсказка уклона при замахе
     if (state.enemyState === 'windupL' || state.enemyState === 'windupR') {
       const fromL = state.enemyState === 'windupL';
       ctx.save();
@@ -1428,53 +1494,35 @@
       ctx.font = '900 26px Impact, sans-serif';
       ctx.textAlign = 'center';
       const txt = fromL ? '⚠️ УКЛОН ➡️' : '⬅️ УКЛОН ⚠️';
-      ctx.strokeText(txt, w / 2, h * 0.16);
-      ctx.fillText(txt, w / 2, h * 0.16);
+      ctx.strokeText(txt, w / 2, h * 0.15);
+      ctx.fillText(txt, w / 2, h * 0.15);
       ctx.restore();
     }
 
-    // 3. КУЛАКИ ИГРОКА ВНИЗУ ЭКРАНА
-    if (state.phase === 'fight') {
-      const baseY = h + 10;
-      const drawFist = (fx, fy, isPunching, isRight) => {
+    // 3. КУЛАКИ ИГРОКА (НОВЫЕ СПРАЙТЫ, ВЫЛЕТАЮТ СНИЗУ ПРИ УДАРЕ)
+    if (state.phase === 'fight' && (state.playerAction === 'punchL' || state.playerAction === 'punchR')) {
+      const fistKey = save.ring ? 'img/fist_ring.jpg' : 'img/fist_normal.jpg';
+      const fistAsset = assetCache[fistKey];
+      if (fistAsset && fistAsset.ready) {
+        const isR = state.playerAction === 'punchR';
+        // Плавная дуга вылета и возврата (0 -> 1 -> 0)
+        const progress = 1 - (state.playerTimer / Math.max(1, state.playerDuration));
+        const thrust = Math.sin(progress * Math.PI);
+
+        const fh = h * 0.56;
+        const fw = fh * 0.75;
+        const startX = isR ? w * 0.85 : w * 0.15;
+        const targetX = isR ? w * 0.57 : w * 0.43;
+        const fx = startX + (targetX - startX) * thrust;
+        const fy = h + fh * 0.55 - thrust * (fh * 0.92);
+
         ctx.save();
         ctx.translate(fx, fy);
-        ctx.scale(isRight ? -1 : 1, 1);
-        const s = isPunching ? 1.15 : 1;
-        ctx.scale(s, s);
-        // Предплечье + кулак в комикс-стиле
-        ctx.fillStyle = '#2b2d42';
-        ctx.fillRect(-38, 12, 76, 80);
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(-38, 12, 76, 80);
-
-        ctx.fillStyle = '#e0ac69';
-        ctx.beginPath();
-        ctx.roundRect(-42, -40, 84, 62, 16);
-        ctx.fill();
-        ctx.stroke();
-
-        // Пальцы
-        ctx.beginPath();
-        ctx.moveTo(-20, -40); ctx.lineTo(-20, -8);
-        ctx.moveTo(2, -40); ctx.lineTo(2, -8);
-        ctx.moveTo(22, -40); ctx.lineTo(22, -8);
-        ctx.stroke();
-
-        // Золотой перстень «Тяжёлая рука», если куплен!
-        if (save.ring) {
-          ctx.fillStyle = '#ffd700';
-          ctx.fillRect(3, -24, 18, 14);
-          ctx.strokeRect(3, -24, 18, 14);
-        }
+        ctx.scale(isR ? -1 : 1, 1);
+        ctx.rotate(-0.18 * (1 - thrust));
+        ctx.drawImage(fistAsset.el, -fw / 2, -fh, fw, fh);
         ctx.restore();
-      };
-
-      const lPunch = state.playerAction === 'punchL';
-      const rPunch = state.playerAction === 'punchR';
-      drawFist(lPunch ? w * 0.42 : w * 0.22, lPunch ? h * 0.56 : baseY, lPunch, false);
-      drawFist(rPunch ? w * 0.58 : w * 0.78, rPunch ? h * 0.56 : baseY, rPunch, true);
+      }
     }
 
     // 4. ЧАСТИЦЫ (ЗУБЫ И ИСКРЫ)
@@ -1499,7 +1547,6 @@
 
     ctx.restore();
 
-    // Вспышки удара
     if (state.flashRed > 0) {
       ctx.fillStyle = `rgba(220, 20, 40, ${state.flashRed})`;
       ctx.fillRect(0, 0, w, h);
