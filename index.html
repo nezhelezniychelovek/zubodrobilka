@@ -509,7 +509,7 @@ const DEMO_ADS = false;
     return;
   }
  try {
-  const res = await fetch('https://functions.yandexcloud.net/d4e7qtjrc0bt7hio2dp3?item=' + itemId);
+  const res = await fetch('https://script.google.com/macros/s/AKfycbw6LoLf9L9S9rQADyJ6bfiNimQRIryC4WUQsJHRzXn_am-8uSs_ALD6AOVlaD0l67i3/exec?item=' + itemId);
   const data = await res.json();
   if (!data.url) throw new Error(data.error || data.errorMessage || JSON.stringify(data));
   tg.openInvoice(data.url, (status) => {
