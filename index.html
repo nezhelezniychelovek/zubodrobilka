@@ -508,16 +508,16 @@ const DEMO_ADS = false;
     alert('Оплата Stars доступна только внутри Telegram');
     return;
   }
-  try {
+ try {
   const res = await fetch('https://functions.yandexcloud.net/d4e7qtjrc0bt7hio2dp3?item=' + itemId);
-    const data = await res.json();
-    if (!data.url) throw new Error(data.error || 'Сервер не вернул ссылку');
-    tg.openInvoice(data.url, (status) => {
-      if (status === 'paid') onSuccess();
-    });
-  } catch (e) {
-    alert('Ошибка Stars (включи VPN на телефоне): ' + e.message);
-  }
+  const data = await res.json();
+  if (!data.url) throw new Error(data.error || data.errorMessage || JSON.stringify(data));
+  tg.openInvoice(data.url, (status) => {
+    if (status === 'paid') onSuccess();
+  });
+} catch (e) {
+  alert('Ошибка Stars: ' + e.message);
+}
 }
 
 async function watchRewardedAd(onReward) {
