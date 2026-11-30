@@ -769,24 +769,56 @@ async function watchRewardedAd(onReward) {
     }
   }
 
-  function loadImage(src, cutBg = false, isFist = false) {
-    if (assetCache[src]) return;
-    assetCache[src] = { ready: false, el: null };
+  const IMG_VER = '?v=3';
+
+function loadImage(src, cutBg = false, isFist = false, tries = 3) {
+  if (assetCache[src] && assetCache[src].ready) return Promise.resolve();
+  assetCache[src] = { ready: false, el: null };
+  return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
     img.onload = () => {
       assetCache[src] = { ready: true, el: cutBg ? removeWhiteBg(img, isFist) : img };
+      resolve();
     };
-    img.onerror = () => { assetCache[src] = { ready: false, el: null }; };
-    img.src = src;
-  }
-
-  loadImage('img/fist_normal.jpg', true, true);
-  loadImage('img/fist_ring.jpg', true, true);
-  LEVELS.forEach(lvl => {
-    loadImage(lvl.bg, false);
-    Object.values(lvl.sprites).forEach(s => loadImage(s, true, false));
+    img.onerror = () => {
+      if (tries > 1) {
+        setTimeout(() => loadImage(src, cutBg, isFist, tries - 1).then(resolve), 700);
+      } else {
+        assetCache[src] = { ready: false, el: null };
+        resolve();
+      }
+    };
+    img.src = src + IMG_VER + (tries < 3 ? '&r=' + tries : '');
   });
+}
+
+async function preloadAllAssets() {
+  let curIdx = 0;
+  try { if (save && save.level) curIdx = save.level; } catch (e) {}
+  const ordered = [
+    LEVELS[curIdx],
+    ...LEVELS.filter((_, i) => i !== curIdx)
+  ].filter(Boolean);
+
+  const first = ordered[0];
+  await Promise.all([
+    loadImage('img/fist_normal.jpg', true, true),
+    loadImage('img/fist_ring.jpg', true, true),
+    ...(first ? [
+      loadImage(first.bg, false),
+      ...Object.values(first.sprites).map(s => loadImage(s, true, false))
+    ] : [])
+  ]);
+
+  for (let i = 1; i < ordered.length; i++) {
+    const lvl = ordered[i];
+    await Promise.all([
+      loadImage(lvl.bg, false),
+      ...Object.values(lvl.sprites).map(s => loadImage(s, true, false))
+    ]);
+  }
+}
+setTimeout(preloadAllAssets, 0);
 
   // =========================================================
   // ЗВУК (Web Audio SFX + MP3 озвучка из audio/)
