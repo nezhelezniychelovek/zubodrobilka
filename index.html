@@ -450,8 +450,8 @@
   <div class="controls">
     <button class="ctrl-btn btn-punch" id="btnPunchL">👊 ЛЕВЫЙ <small>[A / Q]</small></button>
     <button class="ctrl-btn btn-punch" id="btnPunchR">ПРАВЫЙ 👊 <small>[D / E]</small></button>
-    <button class="ctrl-btn btn-dodge" id="btnDodgeL">⬅️ УКЛОН <small>[← / Z]</small></button>
-    <button class="ctrl-btn btn-dodge" id="btnDodgeR">УКЛОН ➡️ <small>[→ / C]</small></button>
+    <button class="ctrl-btn btn-dodge" id="btnDodgeL"> УКЛОН ➡️ <small>[← / Z]</small></button>
+    <button class="ctrl-btn btn-dodge" id="btnDodgeR">⬅️ УКЛОН  <small>[→ / C]</small></button>
   </div>
 
 <script>
@@ -1607,7 +1607,7 @@ setTimeout(preloadAllAssets, 0);
       ctx.lineWidth = 5;
       ctx.font = '900 26px Impact, sans-serif';
       ctx.textAlign = 'center';
-      const txt = fromL ? '⚠️ УКЛОН ➡️' : '⬅️ УКЛОН ⚠️';
+      const txt = fromL ? '⬅️ УКЛОН ⚠️' : '⚠️ УКЛОН ➡️';
       ctx.strokeText(txt, w / 2, h * 0.13);
       ctx.fillText(txt, w / 2, h * 0.13);
       ctx.restore();
