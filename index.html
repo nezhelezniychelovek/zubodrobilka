@@ -1385,8 +1385,8 @@ setTimeout(preloadAllAssets, 0);
       return;
     }
 
-    const targetCamX = state.playerAction === 'dodgeL' ? 62 : (state.playerAction === 'dodgeR' ? -62 : 0);
-    const targetTilt = state.playerAction === 'dodgeL' ? -0.045 : (state.playerAction === 'dodgeR' ? 0.045 : 0);
+    const targetCamX = state.playerAction === 'dodgeL' ? -62 : (state.playerAction === 'dodgeR' ? 62 : 0);
+    const targetTilt = state.playerAction === 'dodgeL' ? 0.045 : (state.playerAction === 'dodgeR' ? -0.045 : 0);
     state.camX += (targetCamX - state.camX) * Math.min(1, dt * 0.022);
     state.camTilt += (targetTilt - state.camTilt) * Math.min(1, dt * 0.022);
 
