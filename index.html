@@ -1362,8 +1362,8 @@ setTimeout(preloadAllAssets, 0);
     const k = e.key.toLowerCase();
     if (k === 'q' || k === 'a' || k === 'й' || k === 'ф') doPunch('L');
     if (k === 'e' || k === 'd' || k === 'у' || k === 'в') doPunch('R');
-    if (k === 'z' || k === 'я' || e.key === 'ArrowLeft') doDodge('L');
-    if (k === 'c' || k === 'с' || e.key === 'ArrowRight') doDodge('R');
+    if (k === 'z' || k === 'я' || e.key === 'ArrowLeft') doDodge('R');
+    if (k === 'c' || k === 'с' || e.key === 'ArrowRight') doDodge('L');
   });
 
   function resize() {
