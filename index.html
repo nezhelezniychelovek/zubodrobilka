@@ -1332,15 +1332,19 @@ setTimeout(preloadAllAssets, 0);
   }
 
   function doDodge(side) {
-    if (state.phase !== 'fight' || state.playerAction !== 'idle') return;
-    initAudio();
+  if (state.phase !== 'fight') return;
+  const target = side === 'L' ? 'dodgeL' : 'dodgeR';
+  const isDodging = state.playerAction === 'dodgeL' || state.playerAction === 'dodgeR';
+  if (state.playerAction !== 'idle' && !isDodging) return;
+  if (state.playerAction === target && state.playerTimer > 180) return;
+  initAudio();
 
-    state.playerAction = side === 'L' ? 'dodgeL' : 'dodgeR';
-    state.playerDuration = 340;
-    state.playerTimer = 340;
-    sfx.dodge();
-    haptic('light');
-  }
+  state.playerAction = target;
+  state.playerDuration = 460;
+  state.playerTimer = 460;
+  sfx.dodge();
+  haptic('light');
+}
 
   function bindBtn(id, fn) {
     const el = document.getElementById(id);
